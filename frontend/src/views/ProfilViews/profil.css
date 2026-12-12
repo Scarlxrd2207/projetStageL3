@@ -1,0 +1,563 @@
+/* =====================================================================
+   profil.css : page Profil (identité, sections, informations du compte,
+   sécurité, réglages).
+   Les composants communs (cartes, alertes, boutons, champs filtre-*)
+   sont dans dashboard.css, cooperative.css et layout.css.
+   Couleurs : variables de theme.css uniquement. Sans bordures fortes.
+   ===================================================================== */
+
+/* ----- 1. Mise en page : colonne d'identité, contenu ----- */
+
+.profil-page {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.profil-page > * {
+  min-width: 0;
+}
+
+.profil-colonne {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  position: sticky;
+  top: 16px;
+}
+
+.profil-contenu {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ----- 2. Identité : avatar et nom ----- */
+
+.profil-identite {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.profil-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-texte);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.profil-identite-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.profil-identite-texte strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.profil-identite-texte span {
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+/* ----- 3. Menu des sections ----- */
+
+.profil-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profil-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.profil-menu button:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.profil-menu button.actif {
+  background: var(--actif);
+  color: var(--accent-texte-lien);
+  font-weight: 700;
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.profil-menu button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ----- 4. Déconnexion : en bas de la colonne ----- */
+
+.profil-sortie {
+  padding-top: 12px;
+}
+
+.profil-deconnexion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--couleur-erreur);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.profil-deconnexion:hover {
+  background: color-mix(in srgb, var(--couleur-erreur) 12%, transparent);
+}
+
+.profil-deconnexion:focus-visible {
+  outline: 2px solid var(--couleur-erreur);
+  outline-offset: 2px;
+}
+
+/* ----- 5. Mes informations : en-tête de carte ----- */
+
+.compte {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.compte-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.compte-entete .carte-titre {
+  margin: 0;
+}
+
+.compte-sous-titre {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+/* ----- 6. Mes informations : grille de groupes ----- */
+
+.compte-grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.compte-grille > .compte-note-pleine {
+  grid-column: 1 / -1;
+}
+
+.compte-grille > .compte-note-pleine .alerte {
+  margin: 0;
+}
+
+/* Groupe d'informations : fond léger, sans bordure */
+.compte-section,
+.compte-groupe {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 18px 20px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fond-side);
+}
+
+.compte-section-pleine {
+  grid-column: 1 / -1;
+}
+
+.compte-section-titre {
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent-texte-lien);
+}
+
+/* ----- 7. Lignes d'information : libellé à gauche, valeur à droite ----- */
+
+.compte-lignes {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.compte-ligne {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.compte-ligne + .compte-ligne {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--bordure) 70%, transparent);
+}
+
+.compte-ligne dt {
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+.compte-ligne dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--texte);
+  overflow-wrap: anywhere;
+}
+
+.profil-vide {
+  font-weight: 400;
+  color: var(--texte-doux);
+}
+
+/* ----- 8. Formulaire de modification ----- */
+
+.compte-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.compte-groupe {
+  gap: 14px;
+}
+
+.compte-groupe .filtre {
+  min-width: 0;
+}
+
+.compte-champs-deux {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compte-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.compte-actions .btn-primary,
+.compte-actions .btn-secondaire {
+  min-height: 42px;
+}
+
+/* ----- 9. Carte étroite et actions (sécurité, réglages) ----- */
+
+.carte-entete-profil {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.carte-entete-profil .carte-titre {
+  margin: 0;
+}
+
+.profil-carte-etroite {
+  max-width: 560px;
+}
+
+.profil-champs-verticaux {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profil-champs-verticaux .filtre {
+  max-width: 420px;
+}
+
+.profil-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.profil-actions .btn-primary {
+  min-height: 42px;
+}
+
+/* ----- 10. Mot de passe : champ avec bouton œil ----- */
+
+.profil-saisie {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.profil-saisie .filtre-champ {
+  padding-right: 44px;
+}
+
+.profil-oeil {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.profil-oeil:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.profil-oeil:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.profil-aide {
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+/* ----- 11. Réglages : description et cartes de choix ----- */
+
+.profil-description {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+.theme-cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.theme-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fond-side);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.theme-carte:hover {
+  background: var(--survol);
+}
+
+.theme-carte.actif {
+  background: var(--actif);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.theme-carte:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.theme-carte-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.theme-carte .coche {
+  margin-left: auto;
+  color: var(--accent-texte-lien);
+}
+
+.apercu {
+  display: block;
+  height: 64px;
+  border-radius: 8px;
+}
+
+.apercu.clair {
+  background: #fffbeb;
+}
+
+.apercu.sombre {
+  background: #12210f;
+}
+
+/* ----- 12. Tablette et mobile ----- */
+
+@media (max-width: 1000px) {
+  .compte-ligne {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .profil-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profil-colonne {
+    position: static;
+  }
+
+  .profil-menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .profil-menu button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .compte-grille,
+  .compte-champs-deux {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .compte-ligne {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .compte-section,
+  .compte-groupe {
+    padding: 16px;
+  }
+}
+
+/* ----- 13. Préférences d'animation ----- */
+
+@media (prefers-reduced-motion: reduce) {
+  .profil-menu button,
+  .profil-deconnexion,
+  .theme-carte {
+    transition: none;
+  }
+}
+/* ===== Informations du compte : libellé à gauche, valeur à droite ===== */
+
+.info-liste {
+  margin: 0;
+  padding: 0;
+}
+
+.info-ligne {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.info-ligne:last-child {
+  border-bottom: none;
+}
+
+.info-ligne dt {
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+.info-ligne dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texte);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.profil-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profil-champs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+
+.profil-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+@media (max-width: 640px) {
+  .profil-champs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,14 +1,18 @@
 import { api } from './api';
 import { lireSession, effacerSession } from '../utils/session';
 
+export type StatutCommande = 'EN_ATTENTE' | 'EN_COURS_LIVRAISON' | 'LIVREE' | 'REFUSEE' | 'ANNULEE';
+
 export type Commande = {
   idCommande: string;
   dateCommande: string;
   dateAcceptation: string | null;
   dateLivraison: string | null;
-  statutCommande: 'EN_ATTENTE' | 'EN_COURS_LIVRAISON' | 'LIVREE' | 'REFUSEE';
+  dateConfirmationPaiement: string | null;
+  statutCommande: StatutCommande;
   statutPaiement: 'PAYE' | 'NON_PAYE';
   idCoop: string;
+  idUser: string;
   nomCoop: string;
   emailResponsable: string;
   nbLignes: number;
@@ -92,11 +96,21 @@ export async function refuserCommande(idCommande: string, idUser: string): Promi
   await api.post(`/commandes/${idCommande}/refuser`, { idUser });
 }
 
-// Statut de paiement : responsable SOAM uniquement
+// Annulation par le responsable qui a créé la commande, tant qu'elle est en attente
+export async function annulerCommande(idCommande: string, idUser: string): Promise<void> {
+  await api.post(`/commandes/${idCommande}/annuler`, { idUser });
+}
+
+// Statut de paiement : responsable SOAM, tant que la réception n'est pas confirmée
 export async function changerStatutPaiement(
   idCommande: string,
   idUser: string,
   statut: 'PAYE' | 'NON_PAYE'
 ): Promise<void> {
   await api.post(`/commandes/${idCommande}/paiement`, { idUser, statutPaiement: statut });
+}
+
+// Réception du paiement : président uniquement
+export async function confirmerReceptionPaiement(idCommande: string, idUser: string): Promise<void> {
+  await api.post(`/commandes/${idCommande}/paiement/confirmer`, { idUser });
 }

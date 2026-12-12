@@ -1,50 +1,116 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import Sidebar from '../../components/Sidebar';
-import {
-  getProduits,
-  modifierProduit,
-  supprimerProduit,
-} from '../../services/produit.service';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Check, Inbox, Pencil, Plus, RotateCcw, Trash2, X } from 'lucide-react';
+import AppLayout from '../../components/AppLayout';
+import Alerte from '../../components/Alerte';
+import { getProduits, modifierProduit, supprimerProduit } from '../../services/produit.service';
 import type { Produit } from '../../services/produit.service';
+import { contient } from '../../utils/filtres';
 import '../../styles/dashboard.css';
+import '../CoopViews/cooperative.css';
+import './produit.css';
 
-// Message renvoyé par le backend, ou un message par défaut
-function messageDe(err: any, defaut: string): string {
-  return err?.response?.data?.message ?? defaut;
+type Tri = 'nom' | 'prix-croissant' | 'prix-decroissant';
+
+const DUREE_MESSAGE_MS = 5000;
+
+// Message renvoyé par le serveur, ou un message par défaut
+function messageDe(err: unknown, defaut: string): string {
+  const e = err as { response?: { data?: { message?: string } } };
+  return e.response?.data?.message ?? defaut;
+}
+
+// 1500 devient "1 500 Ar"
+function formaterAr(valeur: number | string): string {
+  return `${Number(valeur).toLocaleString('fr-FR')} Ar`;
+}
+
+// Le prix accepte la virgule et le point. Renvoie null s'il n'est pas valide.
+function lirePrix(saisie: string): number | null {
+  const texte = saisie.trim();
+  if (texte === '') return null;
+  const valeur = Number(texte.replace(',', '.'));
+  return Number.isFinite(valeur) && valeur >= 0 ? valeur : null;
 }
 
 export default function ListeProduits() {
   const navigate = useNavigate();
+  const location = useLocation();
+
   const [produits, setProduits] = useState<Produit[]>([]);
+  const [texte, setTexte] = useState('');
+  const [tri, setTri] = useState<Tri>('nom');
+
   const [enEdition, setEnEdition] = useState<string | null>(null);
   const [nomEdition, setNomEdition] = useState('');
   const [prixEdition, setPrixEdition] = useState('');
+
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
   const [chargement, setChargement] = useState(true);
   const [version, setVersion] = useState(0);
 
-  // Recharge la liste depuis le serveur à chaque changement
+  // Chargement depuis le serveur, à chaque changement
   useEffect(() => {
     setChargement(true);
     getProduits()
-      .then((liste) => setProduits(liste))
-      .catch((err) => setErreur(messageDe(err, 'Impossible de charger les produits')))
+      .then((liste) => {
+        setProduits(liste);
+        setErreur('');
+      })
+      .catch((err) => setErreur(messageDe(err, 'Les produits n’ont pas pu être chargés. Réessayez.')))
       .finally(() => setChargement(false));
   }, [version]);
 
-  // Efface le message de succès après quelques secondes
+  // Message reçu après un ajout : affiché une fois, puis retiré de l'historique
+  useEffect(() => {
+    const etat = location.state as { message?: string } | null;
+    if (etat?.message) {
+      setMessage(etat.message);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
+
+  // Le message de confirmation disparaît après un délai
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(''), 3000);
+    const t = setTimeout(() => setMessage(''), DUREE_MESSAGE_MS);
     return () => clearTimeout(t);
   }, [message]);
+
+  const affichees = useMemo(() => {
+    const filtrees = produits.filter((p) => contient(texte, [p.idProduit, p.nomProduit]));
+    return [...filtrees].sort((a, b) => {
+      if (tri === 'nom') return a.nomProduit.localeCompare(b.nomProduit, 'fr');
+      const diff = Number(a.prixUnitaire) - Number(b.prixUnitaire);
+      return tri === 'prix-croissant' ? diff : -diff;
+    });
+  }, [produits, texte, tri]);
+
+  // Chiffres clés calculés sur la liste affichée
+  const stats = useMemo(() => {
+    if (affichees.length === 0) return null;
+    const prix = affichees.map((p) => Number(p.prixUnitaire));
+    const somme = prix.reduce((total, v) => total + v, 0);
+    return {
+      min: Math.min(...prix),
+      max: Math.max(...prix),
+      moyenne: Math.round(somme / prix.length),
+    };
+  }, [affichees]);
+
+  const filtresActifs = texte !== '' || tri !== 'nom';
+  const prixEditionValide = lirePrix(prixEdition) !== null;
 
   function effacerMessages() {
     setErreur('');
     setMessage('');
+  }
+
+  function reinitialiser() {
+    setTexte('');
+    setTri('nom');
   }
 
   function commencerEdition(p: Produit) {
@@ -60,20 +126,14 @@ export default function ListeProduits() {
     setPrixEdition('');
   }
 
-  // Le prix est accepté avec une virgule ou un point
-  function prixValide(): number | null {
-    const valeur = Number(prixEdition.trim().replace(',', '.'));
-    return prixEdition.trim() !== '' && Number.isFinite(valeur) && valeur >= 0 ? valeur : null;
-  }
-
   async function enregistrerEdition(idProduit: string) {
     if (!nomEdition.trim()) {
-      setErreur('Le nom ne peut pas être vide');
+      setErreur('Le nom du produit ne peut pas être vide.');
       return;
     }
-    const prix = prixValide();
+    const prix = lirePrix(prixEdition);
     if (prix === null) {
-      setErreur('Le prix doit être un nombre positif ou nul');
+      setErreur('Le prix doit être un nombre positif ou nul.');
       return;
     }
 
@@ -81,148 +141,261 @@ export default function ListeProduits() {
     try {
       await modifierProduit(idProduit, { nomProduit: nomEdition.trim(), prixUnitaire: prix });
       annulerEdition();
-      setMessage('Produit modifié');
+      setMessage('Le produit a été modifié.');
       setVersion((v) => v + 1);
     } catch (err) {
-      setErreur(messageDe(err, 'Modification impossible'));
+      setErreur(messageDe(err, 'La modification a échoué. Réessayez.'));
     }
   }
 
   // Entrée valide la modification, Échap l'annule
   function toucheEdition(e: KeyboardEvent<HTMLInputElement>, idProduit: string) {
-    if (e.key === 'Enter') enregistrerEdition(idProduit);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      enregistrerEdition(idProduit);
+    }
     if (e.key === 'Escape') annulerEdition();
   }
 
   async function supprimer(p: Produit) {
-    if (!window.confirm(`Supprimer le produit « ${p.nomProduit} » ?`)) return;
+    const confirme = window.confirm(
+      `Supprimer le produit « ${p.nomProduit} » ?\n\nCette action est définitive.`
+    );
+    if (!confirme) return;
+
     effacerMessages();
     try {
       await supprimerProduit(p.idProduit);
-      setMessage('Produit supprimé');
+      setMessage(`Le produit « ${p.nomProduit} » a été supprimé.`);
       setVersion((v) => v + 1);
     } catch (err) {
-      setErreur(messageDe(err, 'Suppression impossible'));
+      setErreur(messageDe(err, 'La suppression a échoué. Réessayez.'));
     }
   }
 
-  const boutonLien = {
-    background: 'none',
-    border: '1px solid var(--bordure)',
-    color: 'var(--texte-doux)',
-    padding: '6px 10px',
-    borderRadius: 8,
-    cursor: 'pointer',
-    fontSize: 13,
-  };
-
-  const champ = { padding: 6, borderRadius: 8, border: '1px solid var(--bordure)', background: 'var(--fond-side)', color: 'var(--texte)' };
+  // Bouton « + » à gauche du panier
+  const boutonAjouter = (
+    <Link
+      to="/produits/ajouter"
+      className="app-outil app-outil-action"
+      aria-label="Ajouter un produit"
+      title="Ajouter un produit"
+    >
+      <Plus size={20} aria-hidden="true" />
+    </Link>
+  );
 
   return (
-    <div className="dash">
-      <Sidebar />
-      <main className="dash-main">
-        <header className="dash-header">
-          <h1>Produits</h1>
-          <button type="button" className="btn-primary" onClick={() => navigate('/produits/ajouter')}>
-            + Ajouter un produit
-          </button>
-        </header>
+    <AppLayout
+      titre="Produits"
+      recherche={{
+        valeur: texte,
+        onChange: setTexte,
+        placeholder: 'Rechercher par code ou nom',
+      }}
+      actionEntete={boutonAjouter}
+    >
+      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
 
-        <section className="card">
-          {erreur && <p style={{ color: '#ef4444' }}>{erreur}</p>}
-          {message && <p style={{ color: 'var(--accent)' }}>{message}</p>}
+      {message && <Alerte type="succes">{message}</Alerte>}
 
-          {chargement && <p>Chargement...</p>}
-          {!chargement && produits.length === 0 && <p>Aucun produit enregistré.</p>}
+      {/* Chiffres clés */}
+      <section className="app-stats" aria-label="Chiffres clés des produits">
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-total">{affichees.length}</span>
+          <span className="app-stat-libelle">Produits</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-inscrites">
+            {stats ? formaterAr(stats.min) : '—'}
+          </span>
+          <span className="app-stat-libelle">Prix minimum</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-attente">
+            {stats ? formaterAr(stats.max) : '—'}
+          </span>
+          <span className="app-stat-libelle">Prix maximum</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-membres">
+            {stats ? formaterAr(stats.moyenne) : '—'}
+          </span>
+          <span className="app-stat-libelle">Prix moyen</span>
+        </div>
+      </section>
 
-          {!chargement && produits.length > 0 && (
+      {/* Tri */}
+      <section className="card filtres-carte" aria-label="Tri des produits">
+        <div className="app-filtres produit-filtres">
+          <div className="filtre">
+            <label htmlFor="tri-produits" className="filtre-label">Trier par</label>
+            <select
+              id="tri-produits"
+              className="filtre-champ"
+              value={tri}
+              onChange={(e) => setTri(e.target.value as Tri)}
+            >
+              <option value="nom">Nom (A à Z)</option>
+              <option value="prix-croissant">Prix croissant</option>
+              <option value="prix-decroissant">Prix décroissant</option>
+            </select>
+          </div>
+
+          <div className="filtre">
+            <span className="filtre-label filtre-label-vide" aria-hidden="true">Action</span>
+            <button
+              type="button"
+              className="btn-lien filtre-champ filtre-bouton"
+              onClick={reinitialiser}
+              disabled={!filtresActifs}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Liste */}
+      <section className="card" aria-labelledby="titre-liste-produits">
+        <div className="carte-entete">
+          <h2 id="titre-liste-produits" className="carte-titre">Liste des produits</h2>
+          {!chargement && !erreur && (
+            <span className="dash-compteur" role="status" aria-live="polite">
+              {affichees.length} affiché{affichees.length > 1 ? 's' : ''}
+            </span>
+          )}
+        </div>
+
+        {chargement && (
+          <div className="dash-chargement" role="status">
+            <span className="dash-spinner" aria-hidden="true" />
+            <span>Chargement des produits…</span>
+          </div>
+        )}
+
+        {!chargement && !erreur && produits.length === 0 && (
+          <div className="dash-vide">
+            <Inbox size={32} aria-hidden="true" />
+            <p>Aucun produit enregistré. Ajoutez le premier produit avec le bouton +.</p>
+          </div>
+        )}
+
+        {!chargement && produits.length > 0 && affichees.length === 0 && (
+          <div className="dash-vide">
+            <Inbox size={32} aria-hidden="true" />
+            <p>Aucun produit ne correspond à cette recherche. Essayez de réinitialiser les filtres.</p>
+          </div>
+        )}
+
+        {!chargement && affichees.length > 0 && (
+          <div className="table-wrap">
             <table className="table">
+              <caption className="sr-only">Liste des produits, avec leurs actions</caption>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Nom</th>
-                  <th>Prix (Ar/kg)</th>
-                  <th>Actions</th>
+                  <th scope="col">Produit</th>
+                  <th scope="col" className="col-num">Prix (Ar/kg)</th>
+                  <th scope="col" className="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {produits.map((p) => {
-                  const enCours = enEdition === p.idProduit;
+                {affichees.map((p) => {
+                  const modifie = enEdition === p.idProduit;
+
                   return (
                     <tr key={p.idProduit}>
-                      <td>{p.idProduit}</td>
-
                       <td>
-                        {enCours ? (
+                        {modifie ? (
                           <input
+                            className="filtre-champ produit-edition"
                             aria-label={`Nouveau nom de ${p.nomProduit}`}
                             autoFocus
                             value={nomEdition}
                             onChange={(e) => setNomEdition(e.target.value)}
                             onKeyDown={(e) => toucheEdition(e, p.idProduit)}
-                            style={champ}
                           />
                         ) : (
-                          p.nomProduit
+                          <>
+                            <span className="col-fort">{p.nomProduit}</span>
+                            <small className="app-code">{p.idProduit}</small>
+                          </>
                         )}
                       </td>
 
-                      <td>
-                        {enCours ? (
+                      <td className="col-num">
+                        {modifie ? (
                           <input
+                            className="filtre-champ produit-prix-champ"
                             aria-label={`Nouveau prix de ${p.nomProduit}`}
-                            type="number"
-                            min="0"
-                            step="0.01"
+                            type="text"
+                            inputMode="decimal"
                             value={prixEdition}
                             onChange={(e) => setPrixEdition(e.target.value)}
                             onKeyDown={(e) => toucheEdition(e, p.idProduit)}
-                            style={{ ...champ, width: 130 }}
                           />
                         ) : (
-                          `${Number(p.prixUnitaire).toLocaleString('fr-FR')} Ar`
+                          formaterAr(p.prixUnitaire)
                         )}
                       </td>
 
-                      <td style={{ display: 'flex', gap: 8 }}>
-                        {enCours ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => enregistrerEdition(p.idProduit)}
-                              disabled={!nomEdition.trim() || prixValide() === null}
-                              style={boutonLien}
-                            >
-                              Enregistrer
-                            </button>
-                            <button type="button" onClick={annulerEdition} style={boutonLien}>
-                              Annuler
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button type="button" onClick={() => commencerEdition(p)} style={boutonLien}>
-                              Modifier
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => supprimer(p)}
-                              style={{ ...boutonLien, color: '#ef4444' }}
-                            >
-                              Supprimer
-                            </button>
-                          </>
-                        )}
+                      <td className="col-actions">
+                        <div className="actions-ligne">
+                          {modifie ? (
+                            <>
+                              <button
+                                type="button"
+                                className="action-icone action-valider"
+                                onClick={() => enregistrerEdition(p.idProduit)}
+                                disabled={!nomEdition.trim() || !prixEditionValide}
+                                aria-label={`Enregistrer les modifications de ${p.nomProduit}`}
+                                title="Enregistrer"
+                              >
+                                <Check size={16} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="action-icone action-annuler"
+                                onClick={annulerEdition}
+                                aria-label={`Annuler la modification de ${p.nomProduit}`}
+                                title="Annuler"
+                              >
+                                <X size={16} aria-hidden="true" />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                className="action-icone action-modifier"
+                                onClick={() => commencerEdition(p)}
+                                aria-label={`Modifier ${p.nomProduit}`}
+                                title="Modifier"
+                              >
+                                <Pencil size={16} aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                className="action-icone action-icone-danger"
+                                onClick={() => supprimer(p)}
+                                aria-label={`Supprimer ${p.nomProduit}`}
+                                title="Supprimer"
+                              >
+                                <Trash2 size={16} aria-hidden="true" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          )}
-        </section>
-      </main>
-    </div>
+          </div>
+        )}
+      </section>
+    </AppLayout>
   );
 }

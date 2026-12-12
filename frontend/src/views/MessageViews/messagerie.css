@@ -1,0 +1,608 @@
+/* =====================================================================
+   messagerie.css : messagerie (liste + discussion).
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+/* ----- 1. Mise en page ----- */
+
+.msg-app {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: calc(100vh - 150px);
+  height: calc(100dvh - 150px);
+  min-height: 420px;
+  border: 1px solid var(--bordure);
+  border-radius: 16px;
+  background: var(--fond-carte);
+  overflow: hidden;
+}
+
+.msg-app.seule {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.msg-gauche,
+.msg-droite {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.msg-gauche {
+  border-right: 1px solid var(--bordure);
+}
+
+/* Liste affichée seule */
+.msg-app.seule .msg-gauche {
+  border-right: none;
+}
+
+/* ----- 2. En-tête de la liste et recherche ----- */
+
+.msg-gauche-entete {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 12px 8px;
+}
+
+.msg-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  color: var(--texte);
+}
+
+.msg-badge {
+  flex-shrink: 0;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--notif-rouge);
+  color: var(--notif-texte);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+.msg-recherche {
+  position: relative;
+}
+
+.msg-recherche .loupe {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  color: var(--texte-doux);
+  pointer-events: none;
+}
+
+.msg-recherche input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 38px 0 36px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+}
+
+.msg-recherche input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.msg-recherche input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.msg-recherche .effacer {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+/* ----- 3. Liste ----- */
+
+.msg-liste {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px 8px;
+  overflow-y: auto;
+}
+
+.msg-conv {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.msg-conv:hover {
+  background: var(--survol);
+}
+
+.msg-conv.actif {
+  background: var(--actif);
+}
+
+.msg-conv-corps {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.msg-conv-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.msg-conv-nom,
+.msg-conv-apercu,
+.msg-titre-discussion {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-conv-nom {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.msg-conv-apercu {
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+.msg-conv.non-lu .msg-conv-apercu {
+  font-weight: 700;
+  color: var(--texte);
+}
+
+.msg-section {
+  margin: 16px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+/* ----- 4. Avatars ----- */
+
+.msg-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.msg-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-texte);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.msg-avatar.clair {
+  background: var(--actif);
+  color: var(--texte);
+}
+
+.point-vert-liste {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--fond-carte);
+  border-radius: 50%;
+  background: var(--presence);
+}
+
+/* ----- 5. Discussion : en-tête et états vides ----- */
+
+.msg-droite > .alerte {
+  margin: 0;
+  border-width: 0;
+  border-radius: 0;
+}
+
+.msg-droite-entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.msg-entete-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.msg-titre-discussion {
+  margin: 0;
+  font-size: 16px;
+  color: var(--texte);
+}
+
+.msg-statut {
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+.msg-retour {
+  display: none;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--texte);
+}
+
+.msg-vide {
+  margin: auto 0;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+.msg-vide-plein {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--texte-doux);
+}
+
+.msg-vide-plein p {
+  margin: 0;
+}
+
+/* Page « Discussion » seule : retour visible aussi sur ordinateur */
+.msg-retour.toujours {
+  display: grid;
+}
+
+/* ----- 6. Fil des messages ----- */
+
+.msg-fil-zone {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.msg-fil {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--fond);
+}
+
+.msg-sep {
+  align-self: center;
+  margin: 10px 0 4px;
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+.msg-ligne {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.msg-ligne.moi {
+  justify-content: flex-end;
+}
+
+.msg-bulle {
+  max-width: min(72%, 480px);
+  padding: 8px 12px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--fond-carte);
+  color: var(--texte);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  overflow-wrap: anywhere;
+}
+
+.msg-ligne.moi .msg-bulle {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--accent);
+  color: var(--accent-texte);
+}
+
+/* Message non envoyé : contour, pas seulement une couleur */
+.msg-bulle.echec,
+.msg-ligne.moi .msg-bulle.echec {
+  box-shadow: 0 0 0 2px var(--couleur-erreur);
+}
+
+.msg-texte {
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.msg-pied {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.msg-expediteur {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.msg-lecture {
+  display: inline-flex;
+  align-items: center;
+}
+
+.msg-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.msg-image-lien,
+.msg-image {
+  display: block;
+}
+
+.msg-image {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 10px;
+}
+
+.msg-fichier {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.msg-fichier-nom {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: underline;
+}
+
+.msg-action {
+  min-height: 32px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.msg-envoi-spinner {
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: dash-tourne 0.8s linear infinite;
+}
+
+.msg-nouveaux {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-texte);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--ombre-survol);
+  cursor: pointer;
+}
+
+/* ----- 7. Saisie ----- */
+
+.msg-saisie {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--bordure);
+}
+
+.msg-zone {
+  flex: 1;
+  min-width: 0;
+}
+
+.msg-zone textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  max-height: 140px;
+  padding: 11px 16px;
+  border: 1px solid var(--bordure);
+  border-radius: 22px;
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  resize: none;
+}
+
+.msg-zone textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.msg-compteur {
+  margin: 4px 8px 0;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--texte);
+}
+
+.msg-rond {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.msg-rond:hover:not(:disabled) {
+  background: var(--survol);
+}
+
+.msg-rond.primaire,
+.msg-rond.primaire:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-texte);
+}
+
+.msg-rond:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ----- 8. Accessibilité ----- */
+
+.msg-app a:focus-visible,
+.msg-app button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.msg-app .msg-ligne.moi button:focus-visible,
+.msg-app .msg-rond.primaire:focus-visible,
+.msg-app .msg-nouveaux:focus-visible {
+  outline-color: var(--texte);
+  outline-offset: 2px;
+}
+
+/* ----- 9. Mobile ----- */
+
+@media (max-width: 900px) {
+  .msg-app {
+    height: calc(100vh - 130px);
+    height: calc(100dvh - 130px);
+  }
+}
+
+@media (max-width: 800px) {
+  .msg-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .msg-gauche {
+    border-right: none;
+  }
+
+  /* Responsable : la liste OU la discussion. Le président garde toujours la discussion. */
+  .msg-app:not(.avec-discussion):not(.seule) .msg-droite,
+  .msg-app.avec-discussion:not(.seule) .msg-gauche {
+    display: none;
+  }
+
+  .msg-retour {
+    display: grid;
+  }
+
+  .msg-bulle {
+    max-width: 86%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-envoi-spinner {
+    animation-duration: 2s;
+  }
+}

@@ -1,0 +1,304 @@
+/* =====================================================================
+   ihm-commun.css : dispositions communes (focus, filtres, alertes, états).
+   Les styles de tableau, de carte et de bouton sont dans dashboard.css.
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+:root {
+  --espace-2: 8px;
+  --espace-3: 12px;
+  --espace-4: 16px;
+  --espace-5: 24px;
+  --espace-6: 32px;
+  --cible-min: 44px;
+  --largeur-contenu: 1200px;
+}
+
+/* ----- 1. Accessibilité ----- */
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.lien-evitement {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 200;
+  padding: 8px 14px;
+  background: var(--surbrillance);
+  color: var(--texte);
+  font-weight: 700;
+  border-radius: 0 0 8px 0;
+}
+
+.lien-evitement:focus {
+  left: 0;
+}
+
+/* ----- 2. Contenu principal ----- */
+
+.dash-main {
+  max-width: var(--largeur-contenu);
+}
+
+/* ----- 3. Blocs de contenu ----- */
+
+.bloc {
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: 16px;
+  padding: var(--espace-5);
+  margin-bottom: var(--espace-5);
+}
+
+/* ----- 4. Barre de filtres ----- */
+
+.barre-filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espace-4);
+  margin-bottom: var(--espace-4);
+}
+
+.barre-filtres .champ-filtre {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+}
+
+.barre-filtres .champ-filtre-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.barre-filtres input,
+.barre-filtres select {
+  width: 100%;
+  min-height: var(--cible-min);
+  padding: 0 12px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--fond-side);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.barre-filtres input::placeholder {
+  color: var(--texte-doux);
+  opacity: 0.8;
+}
+
+.barre-filtres input:hover:not(:disabled),
+.barre-filtres select:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.barre-filtres input:focus,
+.barre-filtres select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--actif);
+}
+
+.barre-filtres input:disabled,
+.barre-filtres select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.barre-filtres .btn-lien,
+.barre-filtres .btn-secondaire {
+  flex-shrink: 0;
+  align-self: flex-end;
+}
+
+.barre-recherche {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.barre-recherche input {
+  padding-left: 42px;
+  padding-right: 42px;
+}
+
+.barre-recherche .barre-recherche-icone {
+  position: absolute;
+  left: 14px;
+  color: var(--texte-doux);
+  pointer-events: none;
+}
+
+.barre-recherche .barre-recherche-effacer {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.barre-recherche .barre-recherche-effacer:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.barre-filtres-resultat {
+  margin-left: auto;
+  align-self: center;
+  font-size: 13px;
+  color: var(--texte-doux);
+  white-space: nowrap;
+}
+
+/* ----- 5. Messages d'état ----- */
+
+.alerte {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: var(--espace-4);
+  border: 1px solid;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.alerte-succes {
+  background: var(--actif);
+  border-color: var(--accent);
+  color: var(--texte);
+}
+
+.alerte-erreur {
+  background: color-mix(in srgb, var(--couleur-erreur) 10%, transparent);
+  border-color: var(--couleur-erreur);
+  color: var(--couleur-erreur);
+}
+
+.alerte-avertissement {
+  background: var(--badge-attente-fond);
+  border-color: var(--or);
+  color: var(--badge-attente-texte);
+}
+
+.alerte-info {
+  background: var(--fond-side);
+  border-color: var(--bordure);
+  color: var(--texte);
+}
+
+/* ----- 6. Chargement et état vide ----- */
+
+.chargement {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--espace-5);
+  color: var(--texte-doux);
+}
+
+.chargement::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: 3px solid var(--bordure);
+  border-top-color: var(--surbrillance);
+  border-radius: 50%;
+  animation: rotation-soam 0.8s linear infinite;
+}
+
+@keyframes rotation-soam {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.etat-vide {
+  text-align: center;
+  padding: var(--espace-6) var(--espace-4);
+  color: var(--texte-doux);
+}
+
+.etat-vide svg {
+  color: var(--accent);
+  margin-bottom: var(--espace-3);
+}
+
+.etat-vide h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: var(--texte);
+}
+
+.etat-vide p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* ----- 7. Petit écran ----- */
+
+@media (max-width: 720px) {
+  .dash-main {
+    padding: var(--espace-4);
+  }
+
+  .barre-filtres {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .barre-filtres .champ-filtre,
+  .barre-recherche {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .barre-filtres .btn-lien,
+  .barre-filtres .btn-secondaire {
+    align-self: stretch;
+    justify-content: center;
+  }
+
+  .barre-filtres-resultat {
+    margin-left: 0;
+  }
+
+  .bloc {
+    padding: var(--espace-4);
+  }
+}
+
+/* ----- 8. Animations ----- */
+
+@media (prefers-reduced-motion: reduce) {
+  .chargement::before {
+    animation: none;
+  }
+
+  .barre-filtres input,
+  .barre-filtres select {
+    transition: none;
+  }
+}

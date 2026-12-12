@@ -1,108 +1,152 @@
 import { useState } from 'react';
-import type { CSSProperties, FormEvent } from 'react';
-import type { DonneesCooperative } from '../services/cooperative.service';
-import { NOMS_DISTRICTS, communesDe } from '../utils/localites';
+import type { FormEvent } from 'react';
+import { Building2, MapPin, Calendar, Save, X } from 'lucide-react';
+import ChampForm from './ChampForm';
 import ChampRecherche from './ChampRecherche';
+import { NOMS_DISTRICTS, communesDe } from '../utils/localites';
+import type { DonneesCooperative } from '../services/cooperative.service';
 
 type Props = {
   initial: DonneesCooperative;
   libelleBouton: string;
-  // renvoie null si succès, sinon le message d'erreur à afficher
   onSubmit: (d: DonneesCooperative) => Promise<string | null>;
   onAnnuler: () => void;
 };
 
+type Cle = 'nomCoop' | 'districtCoop' | 'communeCoop' | 'fokotanyCoop' | 'dateAdhesion';
+type Erreurs = Partial<Record<Cle, string>>;
+
+const aujourdhui = (): string => new Date().toISOString().slice(0, 10);
+
 export default function FormulaireCoop({ initial, libelleBouton, onSubmit, onAnnuler }: Props) {
-  const [form, setForm] = useState<DonneesCooperative>(initial);
-  const [erreur, setErreur] = useState('');
+  const [nomCoop, setNomCoop] = useState(initial.nomCoop);
+  const [districtCoop, setDistrictCoop] = useState(initial.districtCoop);
+  const [communeCoop, setCommuneCoop] = useState(initial.communeCoop);
+  const [fokotanyCoop, setFokotanyCoop] = useState(initial.fokotanyCoop);
+  const [dateAdhesion, setDateAdhesion] = useState(initial.dateAdhesion || aujourdhui());
+  const [erreurs, setErreurs] = useState<Erreurs>({});
+  const [bandeau, setBandeau] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
-  function modifier(cle: keyof DonneesCooperative, valeur: string) {
-    setForm((f) => ({ ...f, [cle]: valeur }));
+  const communes = districtCoop ? communesDe(districtCoop) : [];
+
+  // Changer de district remet la commune à zéro
+  function changerDistrict(valeur: string) {
+    setDistrictCoop(valeur);
+    setCommuneCoop('');
   }
 
-  // changer de district vide la commune, qui doit appartenir au nouveau district
-  function changerDistrict(district: string) {
-    setForm((f) => ({ ...f, districtCoop: district, communeCoop: '' }));
-  }
+  function controler(): boolean {
+    const e: Erreurs = {};
+    if (nomCoop.trim() === '') e.nomCoop = 'Le nom de la coopérative est obligatoire';
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setErreur('');
+    if (!districtCoop) e.districtCoop = 'Choisissez un district';
+    else if (!NOMS_DISTRICTS.includes(districtCoop)) e.districtCoop = 'District inconnu';
 
-    if (!communesDe(form.districtCoop).includes(form.communeCoop)) {
-      setErreur('Choisissez une commune dans la liste du district');
-      return;
+    if (!communeCoop) e.communeCoop = 'Choisissez une commune';
+    else if (!communesDe(districtCoop).includes(communeCoop)) {
+      e.communeCoop = "Cette commune n'appartient pas au district choisi";
     }
 
+    if (fokotanyCoop.trim() === '') e.fokotanyCoop = 'Le fokontany est obligatoire';
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateAdhesion)) e.dateAdhesion = 'Date invalide';
+    else if (dateAdhesion > aujourdhui()) e.dateAdhesion = "La date d'adhésion ne peut pas être dans le futur";
+
+    setErreurs(e);
+    return Object.keys(e).length === 0;
+  }
+
+  async function handleSubmit(ev: FormEvent) {
+    ev.preventDefault();
+    setBandeau('');
+    if (!controler()) return;
     setEnvoi(true);
-    const message = await onSubmit(form);
-    if (message) setErreur(message);
+    const message = await onSubmit({
+      nomCoop: nomCoop.trim(),
+      districtCoop,
+      communeCoop,
+      fokotanyCoop: fokotanyCoop.trim(),
+      dateAdhesion,
+    });
+    if (message) setBandeau(message);
     setEnvoi(false);
   }
 
-  const input: CSSProperties = { width: '100%', padding: 8, marginBottom: 14, boxSizing: 'border-box' };
-  const label: CSSProperties = { display: 'block', marginBottom: 4, color: 'var(--texte-doux)', fontSize: 13 };
-
   return (
-    <form onSubmit={handleSubmit} style={{ maxWidth: 560 }}>
-      <label style={label}>Nom de la coopérative</label>
-      <input
-        style={input}
-        value={form.nomCoop}
-        onChange={(e) => modifier('nomCoop', e.target.value)}
-        required
-      />
+    <form className="form-carte" onSubmit={handleSubmit} noValidate>
+      <h2 className="form-titre">Informations de la coopérative</h2>
+      <p className="form-sous-titre">La commune doit appartenir au district choisi.</p>
 
-      <label style={label}>District</label>
-      <ChampRecherche
-        options={NOMS_DISTRICTS}
-        value={form.districtCoop}
-        onChange={changerDistrict}
-        placeholder="Rechercher un district"
-      />
+      <div className="form-grille">
+        <ChampForm id="coop-nom" label="Nom de la coopérative" icone={Building2} obligatoire pleine erreur={erreurs.nomCoop}>
+          <input
+            id="coop-nom"
+            className={`form-input${erreurs.nomCoop ? ' invalide' : ''}`}
+            value={nomCoop}
+            onChange={(e) => setNomCoop(e.target.value)}
+            maxLength={150}
+            placeholder="Ex. Soamiray"
+          />
+        </ChampForm>
 
-      <label style={label}>Commune</label>
-      <ChampRecherche
-        options={communesDe(form.districtCoop)}
-        value={form.communeCoop}
-        onChange={(v) => modifier('communeCoop', v)}
-        placeholder={form.districtCoop ? 'Rechercher une commune' : "Choisissez d'abord un district"}
-        disabled={!form.districtCoop}
-      />
+        <ChampForm id="coop-district" label="District" icone={MapPin} obligatoire erreur={erreurs.districtCoop}>
+          <ChampRecherche
+            options={NOMS_DISTRICTS}
+            value={districtCoop}
+            onChange={changerDistrict}
+            placeholder="Choisir un district"
+            style={{ marginBottom: 0, width: '100%' }}
+          />
+        </ChampForm>
 
-      <label style={label}>Fokontany</label>
-      <input
-        style={input}
-        value={form.fokotanyCoop}
-        onChange={(e) => modifier('fokotanyCoop', e.target.value)}
-        required
-      />
-
-      <label style={label}>Date d'adhésion</label>
-      <input
-        style={input}
-        type="date"
-        value={form.dateAdhesion}
-        onChange={(e) => modifier('dateAdhesion', e.target.value)}
-        required
-      />
-
-      {erreur && <p style={{ color: '#ef4444' }}>{erreur}</p>}
-
-      <div style={{ display: 'flex', gap: 12 }}>
-        <button type="submit" className="btn-primary" disabled={envoi}>
-          {envoi ? 'Enregistrement...' : libelleBouton}
-        </button>
-        <button
-          type="button"
-          onClick={onAnnuler}
-          style={{
-            background: 'none', border: '1px solid var(--bordure)',
-            color: 'var(--texte-doux)', padding: '10px 16px', borderRadius: 10, cursor: 'pointer',
-          }}
+        <ChampForm
+          id="coop-commune"
+          label="Commune"
+          icone={MapPin}
+          obligatoire
+          erreur={erreurs.communeCoop}
+          aide={districtCoop ? undefined : "Choisissez d'abord le district"}
         >
-          Annuler
+          <ChampRecherche
+            options={communes}
+            value={communeCoop}
+            onChange={setCommuneCoop}
+            placeholder={districtCoop ? 'Choisir une commune' : 'Choisissez le district'}
+            style={{ marginBottom: 0, width: '100%' }}
+          />
+        </ChampForm>
+
+        <ChampForm id="coop-fokotany" label="Fokontany" icone={MapPin} obligatoire erreur={erreurs.fokotanyCoop}>
+          <input
+            id="coop-fokotany"
+            className={`form-input${erreurs.fokotanyCoop ? ' invalide' : ''}`}
+            value={fokotanyCoop}
+            onChange={(e) => setFokotanyCoop(e.target.value)}
+            maxLength={100}
+          />
+        </ChampForm>
+
+        <ChampForm id="coop-date" label="Date d'adhésion" icone={Calendar} obligatoire erreur={erreurs.dateAdhesion}>
+          <input
+            id="coop-date"
+            type="date"
+            className={`form-input${erreurs.dateAdhesion ? ' invalide' : ''}`}
+            value={dateAdhesion}
+            max={aujourdhui()}
+            onChange={(e) => setDateAdhesion(e.target.value)}
+          />
+        </ChampForm>
+      </div>
+
+      {bandeau && <div className="form-bandeau-erreur">{bandeau}</div>}
+
+      <div className="form-actions">
+        <button type="button" className="form-btn-secondaire" onClick={onAnnuler}>
+          <X size={16} /> Annuler
+        </button>
+        <button type="submit" className="form-btn-principal" disabled={envoi}>
+          <Save size={16} /> {envoi ? 'Enregistrement…' : libelleBouton}
         </button>
       </div>
     </form>

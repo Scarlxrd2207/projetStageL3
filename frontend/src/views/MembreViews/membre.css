@@ -1,0 +1,28 @@
+/* =====================================================================
+   membre.css : pages Membres (liste, ajout, modification).
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+.membres-filtres {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 260px));
+  justify-content: start;
+  align-items: end;
+}
+
+.membres-filtres .filtre-bouton {
+  width: auto;
+}
+
+.membre-inactif td:not(:last-child) {
+  color: var(--texte-doux);
+}
+
+.membre-inactif .col-fort {
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .membres-filtres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

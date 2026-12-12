@@ -10,28 +10,35 @@ function lireId(req: Request): string {
   return Array.isArray(id) ? id[0] : id;
 }
 
-function envoyer(res: Response, r: service.Resultat) {
-  if (!r.ok) return res.status(r.status).json({ message: r.message });
-  if (r.status === 204) return res.status(204).end();
-  return res.status(r.status).json(r.data);
+// Transforme le résultat du service en réponse HTTP, et intercepte les erreurs inattendues
+async function executer(res: Response, action: () => Promise<service.Resultat>) {
+  try {
+    const r = await action();
+    if (!r.ok) return res.status(r.status).json({ message: r.message });
+    if (r.status === 204) return res.status(204).end();
+    return res.status(r.status).json(r.data);
+  } catch (err) {
+    console.error('Erreur produit :', err);
+    return res.status(500).json({ message: `Erreur serveur : ${(err as Error).message}` });
+  }
 }
 
-export async function getProduits(req: Request, res: Response) {
-  envoyer(res, await service.lister(texte(req.query.idUser)));
-}
+// GET /api/produits?idUser=...
+export const getProduits = (req: Request, res: Response) =>
+  executer(res, () => service.lister(texte(req.query.idUser)));
 
-export async function getProduit(req: Request, res: Response) {
-  envoyer(res, await service.trouver(texte(req.query.idUser), lireId(req)));
-}
+// GET /api/produits/:id?idUser=...
+export const getProduit = (req: Request, res: Response) =>
+  executer(res, () => service.trouver(texte(req.query.idUser), lireId(req)));
 
-export async function postProduit(req: Request, res: Response) {
-  envoyer(res, await service.ajouter(texte(req.body.idUser), req.body));
-}
+// POST /api/produits  { idUser, nomProduit, prixUnitaire }
+export const postProduit = (req: Request, res: Response) =>
+  executer(res, () => service.ajouter(texte(req.body.idUser), req.body));
 
-export async function putProduit(req: Request, res: Response) {
-  envoyer(res, await service.modifier(texte(req.body.idUser), lireId(req), req.body));
-}
+// PUT /api/produits/:id  { idUser, nomProduit, prixUnitaire }
+export const putProduit = (req: Request, res: Response) =>
+  executer(res, () => service.modifier(texte(req.body.idUser), lireId(req), req.body));
 
-export async function deleteProduit(req: Request, res: Response) {
-  envoyer(res, await service.supprimer(texte(req.query.idUser), lireId(req)));
-}
+// DELETE /api/produits/:id?idUser=...
+export const deleteProduit = (req: Request, res: Response) =>
+  executer(res, () => service.supprimer(texte(req.query.idUser), lireId(req)));

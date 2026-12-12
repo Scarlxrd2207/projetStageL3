@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import Sidebar from '../../components/Sidebar';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, Inbox, Pencil, Plus, RotateCcw, Trash2, UserPlus } from 'lucide-react';
+import AppLayout from '../../components/AppLayout';
 import ChampRecherche from '../../components/ChampRecherche';
-import BarreRecherche from '../../components/BarreRecherche';
 import { getCooperativesFiltrees, supprimerCooperative } from '../../services/cooperative.service';
 import type { Cooperative, Filtres } from '../../services/cooperative.service';
 import { NOMS_DISTRICTS, TOUTES_LES_COMMUNES, communesDe } from '../../utils/localites';
 import { contient, dansPeriode } from '../../utils/filtres';
 import '../../styles/dashboard.css';
+import './cooperative.css';
+
+const DUREE_MESSAGE_MS = 5000;
 
 // "2026-11-18" devient "18/11/2026"
 function formaterDate(iso: string): string {
@@ -16,6 +19,9 @@ function formaterDate(iso: string): string {
 }
 
 export default function ListeCoop() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [toutes, setToutes] = useState<Cooperative[]>([]);
   const [cooperatives, setCooperatives] = useState<Cooperative[]>([]);
   const [filtres, setFiltres] = useState<Filtres>({});
@@ -24,13 +30,15 @@ export default function ListeCoop() {
   const [au, setAu] = useState('');
   const [version, setVersion] = useState(0);
   const [erreur, setErreur] = useState('');
+  const [message, setMessage] = useState('');
   const [chargement, setChargement] = useState(true);
 
-  // Liste complète : sert à proposer les fokontany existants
+  // Liste complète, pour proposer les fokotany existants. Rechargée après une suppression.
   useEffect(() => {
     getCooperativesFiltrees({}).then(setToutes).catch(() => {});
   }, [version]);
 
+  // Liste filtrée côté serveur
   const charger = useCallback(() => {
     setChargement(true);
     getCooperativesFiltrees(filtres)
@@ -38,7 +46,9 @@ export default function ListeCoop() {
         setCooperatives(liste);
         setErreur('');
       })
-      .catch(() => setErreur('Impossible de charger les coopératives'))
+      .catch(() =>
+        setErreur('Les coopératives n’ont pas pu être chargées. Vérifiez votre connexion, puis réessayez.')
+      )
       .finally(() => setChargement(false));
   }, [filtres]);
 
@@ -46,157 +56,325 @@ export default function ListeCoop() {
     charger();
   }, [charger, version]);
 
+  // Message reçu après une inscription : affiché une fois, puis retiré de l'historique
+  useEffect(() => {
+    const etat = location.state as { message?: string } | null;
+    if (etat?.message) {
+      setMessage(etat.message);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
+
+  // Le message disparaît après un délai
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), DUREE_MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [message]);
+
   const fokotanys = useMemo(
     () => [...new Set(toutes.map((c) => c.fokotanyCoop))].sort(),
     [toutes]
   );
 
-  const affichees = cooperatives.filter(
-    (c) =>
-      contient(texte, [c.idCoop, c.nomCoop, c.districtCoop, c.communeCoop, c.fokotanyCoop]) &&
-      dansPeriode(c.dateAdhesion, du, au)
+  const communesOptions = useMemo(
+    () => (filtres.district ? communesDe(filtres.district) : TOUTES_LES_COMMUNES),
+    [filtres.district]
   );
+
+  // Recherche texte et période, appliquées sur la liste déjà filtrée par le serveur
+  const affichees = useMemo(
+    () =>
+      cooperatives.filter(
+        (c) =>
+          contient(texte, [c.idCoop, c.nomCoop, c.districtCoop, c.communeCoop, c.fokotanyCoop]) &&
+          dansPeriode(c.dateAdhesion, du, au)
+      ),
+    [cooperatives, texte, du, au]
+  );
+
+  const inscrites = affichees.filter((c) => c.inscrite === 'Oui').length;
+  const membres = affichees.reduce((somme, c) => somme + (c.nombreMembres ?? 0), 0);
+
+  const filtresActifs =
+    Object.values(filtres).some(Boolean) || texte !== '' || du !== '' || au !== '';
 
   function changer(champ: keyof Filtres, valeur: string) {
     setFiltres((f) => {
       const nouveau: Filtres = { ...f, [champ]: valeur || undefined };
+      // Changer de district remet la commune à zéro
       if (champ === 'district') nouveau.commune = undefined;
       return nouveau;
     });
   }
 
+  function reinitialiser() {
+    setFiltres({});
+    setTexte('');
+    setDu('');
+    setAu('');
+    setMessage('');
+  }
+
   async function supprimer(c: Cooperative) {
-    if (!window.confirm(`Supprimer la coopérative ${c.nomCoop} (${c.idCoop}) ?`)) return;
+    const confirme = window.confirm(
+      `Supprimer la coopérative « ${c.nomCoop} » (code ${c.idCoop}) ?\n\nCette action est définitive : ses membres et ses récoltes ne seront plus accessibles.`
+    );
+    if (!confirme) return;
+
     try {
       await supprimerCooperative(c.idCoop);
+      setMessage(`La coopérative « ${c.nomCoop} » a été supprimée.`);
+      setErreur('');
       setVersion((v) => v + 1);
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Suppression impossible');
+      setMessage('');
+      setErreur(
+        err?.response?.data?.message ?? `La suppression de « ${c.nomCoop} » a échoué. Réessayez.`
+      );
     }
   }
 
-  const boutonLien = {
-    background: 'none',
-    border: '1px solid var(--bordure)',
-    color: 'var(--texte-doux)',
-    padding: '6px 10px',
-    borderRadius: 8,
-    cursor: 'pointer',
-    textDecoration: 'none',
-    fontSize: 13,
-  };
+  // Bouton « + » à gauche du panier
+  const boutonAjouter = (
+    <Link
+      to="/cooperatives/ajouter"
+      className="app-outil app-outil-action"
+      aria-label="Ajouter une coopérative"
+      title="Ajouter une coopérative"
+    >
+      <Plus size={20} aria-hidden="true" />
+    </Link>
+  );
 
   return (
-    <div className="dash">
-      <Sidebar />
-      <main className="dash-main">
-        <header className="dash-header">
-          <h1>Coopératives</h1>
-          <Link to="/cooperatives/ajouter" className="btn-primary" style={{ textDecoration: 'none' }}>
-            + Ajouter une coopérative
-          </Link>
-        </header>
+    <AppLayout
+      titre="Coopératives"
+      recherche={{
+        valeur: texte,
+        onChange: setTexte,
+        placeholder: 'Rechercher par code, nom ou lieu',
+      }}
+      actionEntete={boutonAjouter}
+    >
+      {erreur && (
+        <div className="dash-alerte erreur" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span className="dash-alerte-texte">{erreur}</span>
+          <button type="button" className="btn-lien" onClick={charger}>
+            Réessayer
+          </button>
+        </div>
+      )}
 
-        <section className="card" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end' }}>
-          <div>
-            <div className="kpi-label">District</div>
+      {message && (
+        <div className="dash-alerte succes" role="status">
+          <span className="dash-alerte-texte">{message}</span>
+        </div>
+      )}
+
+      {/* Chiffres clés */}
+      <section className="app-stats" aria-label="Chiffres clés des coopératives">
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-total">{affichees.length}</span>
+          <span className="app-stat-libelle">Coopératives</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-inscrites">{inscrites}</span>
+          <span className="app-stat-libelle">Inscrites</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-attente">{affichees.length - inscrites}</span>
+          <span className="app-stat-libelle">Non inscrites</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-membres">{membres}</span>
+          <span className="app-stat-libelle">Membres</span>
+        </div>
+      </section>
+
+      {/* Filtres */}
+      <section className="card filtres-carte" aria-label="Filtres">
+        <div className="app-filtres">
+          <div className="filtre">
+            <label htmlFor="filtre-district" className="filtre-label">District</label>
             <ChampRecherche
+              id="filtre-district"
               options={NOMS_DISTRICTS}
               value={filtres.district ?? ''}
               onChange={(v) => changer('district', v)}
-              placeholder="Tous les districts"
-              style={{ minWidth: 200, marginBottom: 0 }}
+              placeholder="Tous"
             />
           </div>
-          <div>
-            <div className="kpi-label">Commune</div>
+
+          <div className="filtre">
+            <label htmlFor="filtre-commune" className="filtre-label">Commune</label>
             <ChampRecherche
-              options={filtres.district ? communesDe(filtres.district) : TOUTES_LES_COMMUNES}
+              id="filtre-commune"
+              options={communesOptions}
               value={filtres.commune ?? ''}
               onChange={(v) => changer('commune', v)}
-              placeholder="Toutes les communes"
-              style={{ minWidth: 200, marginBottom: 0 }}
+              disabled={!filtres.district}
+              placeholder={filtres.district ? 'Toutes' : 'Choisir un district'}
             />
           </div>
-          <div>
-            <div className="kpi-label">Fokontany</div>
+
+          <div className="filtre">
+            <label htmlFor="filtre-fokotany" className="filtre-label">Fokontany</label>
             <ChampRecherche
+              id="filtre-fokotany"
               options={fokotanys}
               value={filtres.fokotany ?? ''}
               onChange={(v) => changer('fokotany', v)}
-              placeholder="Tous les fokontany"
-              style={{ minWidth: 200, marginBottom: 0 }}
+              placeholder="Tous"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => setFiltres({})}
-            style={{ ...boutonLien, padding: '8px 14px' }}
-          >
-            Réinitialiser
-          </button>
-        </section>
 
-        <section className="card">
-          <BarreRecherche
-            texte={texte}
-            onTexte={setTexte}
-            placeholder="Rechercher par code, nom, lieu…"
-            avecDates
-            du={du}
-            au={au}
-            onDu={setDu}
-            onAu={setAu}
-          />
-        </section>
+          <div className="filtre">
+            <label htmlFor="filtre-du" className="filtre-label">Adhésion du</label>
+            <input
+              id="filtre-du"
+              type="date"
+              className="filtre-champ"
+              value={du}
+              onChange={(e) => setDu(e.target.value)}
+            />
+          </div>
 
-        <section className="card">
-          {chargement && <p>Chargement...</p>}
-          {erreur && <p style={{ color: '#ef4444' }}>{erreur}</p>}
-          {!chargement && !erreur && affichees.length === 0 && (
-            <p>Aucune coopérative ne correspond à ces critères.</p>
+          <div className="filtre">
+            <label htmlFor="filtre-au" className="filtre-label">Adhésion au</label>
+            <input
+              id="filtre-au"
+              type="date"
+              className="filtre-champ"
+              value={au}
+              onChange={(e) => setAu(e.target.value)}
+            />
+          </div>
+
+          <div className="filtre">
+            <span className="filtre-label filtre-label-vide" aria-hidden="true">Action</span>
+            <button
+              type="button"
+              className="btn-lien filtre-champ filtre-bouton"
+              onClick={reinitialiser}
+              disabled={!filtresActifs}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Liste */}
+      <section className="card" aria-labelledby="titre-liste">
+        <div className="carte-entete">
+          <h2 id="titre-liste" className="carte-titre">Liste des coopératives</h2>
+          {!chargement && !erreur && (
+            <span className="dash-compteur" role="status" aria-live="polite">
+              {affichees.length} affichée{affichees.length > 1 ? 's' : ''}
+            </span>
           )}
+        </div>
 
-          {affichees.length > 0 && (
+        {chargement && (
+          <div className="dash-chargement" role="status">
+            <span className="dash-spinner" aria-hidden="true" />
+            <span>Chargement des coopératives…</span>
+          </div>
+        )}
+
+        {!chargement && !erreur && affichees.length === 0 && (
+          <div className="dash-vide">
+            <Inbox size={32} aria-hidden="true" />
+            <p>
+              Aucune coopérative ne correspond à ces critères.
+              {filtresActifs
+                ? ' Essayez de réinitialiser les filtres.'
+                : ' Ajoutez la première coopérative avec le bouton +.'}
+            </p>
+          </div>
+        )}
+
+        {!chargement && affichees.length > 0 && (
+          <div className="table-wrap">
             <table className="table">
+              <caption className="sr-only">Liste des coopératives, avec leurs actions</caption>
               <thead>
                 <tr>
-                  <th>Code</th>
-                  <th>Nom</th>
-                  <th>District</th>
-                  <th>Commune</th>
-                  <th>Fokontany</th>
-                  <th>Date d'adhésion</th>
-                  <th>Membres</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th scope="col">Coopérative</th>
+                  <th scope="col">District</th>
+                  <th scope="col">Commune</th>
+                  <th scope="col">Fokontany</th>
+                  <th scope="col">Date d’adhésion</th>
+                  <th scope="col" className="col-num">Membres</th>
+                  <th scope="col">Statut</th>
+                  <th scope="col" className="col-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {affichees.map((c) => (
-                  <tr key={c.idCoop}>
-                    <td>{c.idCoop}</td>
-                    <td>{c.nomCoop}</td>
-                    <td>{c.districtCoop}</td>
-                    <td>{c.communeCoop}</td>
-                    <td>{c.fokotanyCoop}</td>
-                    <td>{formaterDate(c.dateAdhesion)}</td>
-                    <td>{c.nombreMembres ?? 0}</td>
-                    <td>{c.inscrite === 'Oui' ? 'Inscrite' : 'Non inscrite'}</td>
-                    <td style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <Link to={`/cooperatives/${c.idCoop}/president/ajouter`} style={boutonLien}>Président</Link>
-                      <Link to={`/cooperatives/${c.idCoop}/modifier`} style={boutonLien}>Modifier</Link>
-                      <button type="button" onClick={() => supprimer(c)} style={{ ...boutonLien, color: '#ef4444' }}>
-                        Supprimer
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {affichees.map((c) => {
+                  const inscrite = c.inscrite === 'Oui';
+                  return (
+                    <tr key={c.idCoop}>
+                      <td>
+                        <span className="col-fort">{c.nomCoop}</span>
+                        <small className="app-code">{c.idCoop}</small>
+                      </td>
+                      <td>{c.districtCoop}</td>
+                      <td>{c.communeCoop}</td>
+                      <td>{c.fokotanyCoop}</td>
+                      <td>
+                        <time dateTime={c.dateAdhesion.slice(0, 10)}>
+                          {formaterDate(c.dateAdhesion)}
+                        </time>
+                      </td>
+                      <td className="col-num">{c.nombreMembres ?? 0}</td>
+                      <td>
+                        <span className={`badge ${inscrite ? 'livree' : 'attente'}`}>
+                          {inscrite ? 'Inscrite' : 'Non inscrite'}
+                        </span>
+                      </td>
+                      <td className="col-actions">
+                        <div className="actions-ligne">
+                          <Link
+                            to={`/cooperatives/${c.idCoop}/president/ajouter`}
+                            className="action-libelle action-ajouter"
+                            aria-label={`Créer le compte du président de ${c.nomCoop}`}
+                          >
+                            <UserPlus size={14} aria-hidden="true" />
+                            Créer le compte du président
+                          </Link>
+
+                          <Link
+                            to={`/cooperatives/${c.idCoop}/modifier`}
+                            className="action-icone action-modifier"
+                            aria-label={`Modifier ${c.nomCoop}`}
+                            title="Modifier"
+                          >
+                            <Pencil size={16} aria-hidden="true" />
+                          </Link>
+
+                          <button
+                            type="button"
+                            className="action-icone action-icone-danger"
+                            onClick={() => supprimer(c)}
+                            aria-label={`Supprimer ${c.nomCoop}`}
+                            title="Supprimer"
+                          >
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          )}
-        </section>
-      </main>
-    </div>
+          </div>
+        )}
+      </section>
+    </AppLayout>
   );
 }

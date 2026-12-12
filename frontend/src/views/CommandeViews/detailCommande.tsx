@@ -1,34 +1,54 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import Sidebar from '../../components/Sidebar';
-import BoutonFacture from '../../components/BoutonFacture';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Wallet, XCircle } from 'lucide-react';
+import AppLayout from '../../components/AppLayout';
+import Alerte from '../../components/Alerte';
 import {
   getDetailCommande,
   accepterCommande,
   refuserCommande,
+  annulerCommande,
   changerStatutPaiement,
+  confirmerReceptionPaiement,
 } from '../../services/commande.service';
-import type { DetailCommande } from '../../services/commande.service';
+import type { DetailCommande, StatutCommande } from '../../services/commande.service';
 import { lireSession } from '../../utils/session';
 import { useMaj } from '../../hooks/useTempsReel';
 import { formaterAr } from '../../utils/format';
 import '../../styles/dashboard.css';
+import '../CoopViews/cooperative.css';
+import './commande.css';
 
-const LIBELLES = {
+type Ligne = DetailCommande['lignes'][number];
+
+const DUREE_MESSAGE_MS = 6000;
+
+const LIBELLES: Record<StatutCommande, string> = {
   EN_ATTENTE: 'En attente',
   EN_COURS_LIVRAISON: 'En cours de livraison',
   LIVREE: 'Livrée',
   REFUSEE: 'Refusée',
-} as const;
+  ANNULEE: 'Annulée',
+};
 
+const CLASSES: Record<StatutCommande, string> = {
+  EN_ATTENTE: 'attente',
+  EN_COURS_LIVRAISON: 'cours',
+  LIVREE: 'livree',
+  REFUSEE: 'refusee',
+  ANNULEE: 'refusee',
+};
+
+// "2026-11-18" devient "18/11/2026"
 function formaterDate(iso: string | null): string {
   if (!iso) return '—';
   const [annee, mois, jour] = iso.slice(0, 10).split('-');
   return `${jour}/${mois}/${annee}`;
 }
 
+// 1500 devient "1 500 kg"
 function formaterKg(n: number | null): string {
-  return n === null ? '—' : `${n.toLocaleString('fr-FR')} kg`;
+  return n === null ? '—' : `${Number(n).toLocaleString('fr-FR')} kg`;
 }
 
 export default function DetailCommandePage() {
@@ -39,6 +59,7 @@ export default function DetailCommandePage() {
   const estResponsable = session?.role === 'RESPONSABLE';
 
   const [detail, setDetail] = useState<DetailCommande | null>(null);
+  const [chargement, setChargement] = useState(true);
   const [saisie, setSaisie] = useState<Record<string, string>>({});
   const [paiement, setPaiement] = useState<'PAYE' | 'NON_PAYE'>('NON_PAYE');
   const [erreur, setErreur] = useState('');
@@ -51,11 +72,16 @@ export default function DetailCommandePage() {
       .then((d) => {
         setDetail(d);
         setPaiement(d.commande.statutPaiement);
-        setSaisie(
-          Object.fromEntries(d.lignes.map((l) => [l.idLigneCommande, String(l.quantiteDemandee)]))
+        // Les quantités déjà saisies sont conservées lors d'une mise à jour temps réel
+        setSaisie((precedent) =>
+          Object.fromEntries(
+            d.lignes.map((l) => [l.idLigneCommande, precedent[l.idLigneCommande] ?? String(l.quantiteDemandee)])
+          )
         );
+        setErreur('');
       })
-      .catch(() => setErreur('Commande introuvable'));
+      .catch(() => setErreur('La commande est introuvable. Revenez à la liste et réessayez.'))
+      .finally(() => setChargement(false));
   }, [id]);
 
   useEffect(() => {
@@ -64,41 +90,70 @@ export default function DetailCommandePage() {
 
   useMaj(charger);
 
-  const peutTraiter = estPresident && detail?.commande.statutCommande === 'EN_ATTENTE';
-  const peutPayer = estResponsable && detail !== null && detail.commande.statutCommande !== 'REFUSEE';
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), DUREE_MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  const statut = detail?.commande.statutCommande;
+  const peutTraiter = estPresident && statut === 'EN_ATTENTE';
+  const peutAnnuler =
+  estResponsable &&
+  detail !== null &&
+  (statut === 'EN_ATTENTE' || statut === 'EN_COURS_LIVRAISON') &&
+  detail.commande.statutPaiement !== 'PAYE';
+  const peutPayer = estResponsable && detail !== null && statut !== undefined && statut !== 'REFUSEE' && statut !== 'ANNULEE' && statut !== 'EN_ATTENTE';
+  const peutConfirmerReception =
+    estPresident &&
+    detail !== null &&
+    detail.commande.statutPaiement === 'PAYE' &&
+    !detail.commande.dateConfirmationPaiement &&
+    (statut === 'EN_COURS_LIVRAISON' || statut === 'LIVREE');
 
   function lireQuantite(idLigne: string): number {
     const valeur = Number((saisie[idLigne] ?? '').replace(',', '.'));
     return Number.isFinite(valeur) ? valeur : 0;
   }
 
-  // Montant de chaque ligne : pendant la saisie, selon la quantité tapée ; sinon, celui du serveur
-  function montantLigne(l: DetailCommande['lignes'][number]): number {
+  // Pendant la saisie, le montant suit la quantité tapée ; sinon, celui du serveur
+  function montantLigne(l: Ligne): number {
     return peutTraiter ? lireQuantite(l.idLigneCommande) * l.prixUnitaire : l.montantLigne;
   }
 
-  const montantAffiche = detail
-    ? peutTraiter
-      ? detail.lignes.reduce((somme, l) => somme + montantLigne(l), 0)
-      : detail.commande.montantTotal
-    : 0;
+  const montantAffiche = useMemo(() => {
+    if (!detail) return 0;
+    return peutTraiter
+      ? detail.lignes.reduce((somme, l) => somme + lireQuantite(l.idLigneCommande) * l.prixUnitaire, 0)
+      : detail.commande.montantTotal;
+    // lireQuantite dépend de saisie : la dépendance suffit
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail, saisie, peutTraiter]);
+
+  const quantiteDemandee = useMemo(
+    () => (detail ? detail.lignes.reduce((somme, l) => somme + Number(l.quantiteDemandee), 0) : 0),
+    [detail]
+  );
 
   const libelleMontant = !detail
     ? ''
-    : detail.commande.statutCommande === 'EN_ATTENTE'
-      ? 'Montant estimé (quantités demandées)'
-      : detail.commande.statutCommande === 'REFUSEE'
-        ? 'Commande refusée : montant nul'
+    : statut === 'EN_ATTENTE'
+      ? 'Montant estimé'
+      : statut === 'REFUSEE' || statut === 'ANNULEE'
+        ? 'Commande sans montant'
         : 'Montant confirmé';
 
+  // Contrôle des quantités saisies avant envoi au serveur
   function verifierQuantites(): string | null {
-    if (!detail) return 'Commande introuvable';
+    if (!detail) return 'Commande introuvable.';
     for (const l of detail.lignes) {
       const q = lireQuantite(l.idLigneCommande);
-      if (!(q > 0)) return `Quantité invalide pour ${l.nomProduit}`;
-      if (q > l.quantiteDemandee) return `Quantité supérieure à la demande pour ${l.nomProduit}`;
-      if (q > l.quantiteRestanteRecolte) {
-        return `Récolte insuffisante pour ${l.nomProduit} (${l.quantiteRestanteRecolte} kg disponibles)`;
+      if (!(q > 0)) return `La quantité confirmée pour ${l.nomProduit} doit être supérieure à zéro.`;
+      if (q > Number(l.quantiteDemandee)) {
+        return `La quantité confirmée pour ${l.nomProduit} ne peut pas dépasser la demande.`;
+      }
+      if (q > Number(l.quantiteRestanteRecolte)) {
+        return `Récolte insuffisante pour ${l.nomProduit} : ${formaterKg(l.quantiteRestanteRecolte)} disponibles.`;
       }
     }
     return null;
@@ -111,6 +166,7 @@ export default function DetailCommandePage() {
       setErreur(probleme);
       return;
     }
+
     setErreur('');
     setEnvoi(true);
     try {
@@ -122,9 +178,9 @@ export default function DetailCommandePage() {
           quantiteConfirmee: lireQuantite(l.idLigneCommande),
         }))
       );
-      navigate('/commandes');
+      navigate('/commandes', { state: { message: 'La commande a été acceptée.' } });
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Acceptation impossible');
+      setErreur(err?.response?.data?.message ?? 'L’acceptation de la commande a échoué. Réessayez.');
       setEnvoi(false);
     }
   }
@@ -132,13 +188,29 @@ export default function DetailCommandePage() {
   async function refuser() {
     if (!detail || !session) return;
     if (!window.confirm('Refuser cette commande ? Aucun stock ne sera modifié.')) return;
+
     setErreur('');
     setEnvoi(true);
     try {
       await refuserCommande(detail.commande.idCommande, session.idUser);
-      navigate('/commandes');
+      navigate('/commandes', { state: { message: 'La commande a été refusée.' } });
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Refus impossible');
+      setErreur(err?.response?.data?.message ?? 'Le refus de la commande a échoué. Réessayez.');
+      setEnvoi(false);
+    }
+  }
+
+  async function annuler() {
+    if (!detail || !session) return;
+    if (!window.confirm('Annuler cette commande ? Aucun stock ne sera modifié.')) return;
+
+    setErreur('');
+    setEnvoi(true);
+    try {
+      await annulerCommande(detail.commande.idCommande, session.idUser);
+      navigate('/commandes', { state: { message: 'La commande a été annulée.' } });
+    } catch (err: any) {
+      setErreur(err?.response?.data?.message ?? 'L’annulation de la commande a échoué. Réessayez.');
       setEnvoi(false);
     }
   }
@@ -150,153 +222,264 @@ export default function DetailCommandePage() {
     setEnvoi(true);
     try {
       await changerStatutPaiement(detail.commande.idCommande, session.idUser, paiement);
-      setMessage('Statut de paiement enregistré');
+      setMessage('Le statut de paiement a été enregistré.');
       charger();
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Mise à jour impossible');
+      setErreur(err?.response?.data?.message ?? 'La mise à jour du paiement a échoué. Réessayez.');
     } finally {
       setEnvoi(false);
     }
   }
 
-  const boutonLien = {
-    background: 'none',
-    border: '1px solid var(--bordure)',
-    color: 'var(--texte-doux)',
-    padding: '8px 14px',
-    borderRadius: 8,
-    cursor: 'pointer',
-  };
+  async function confirmerReception() {
+    if (!detail || !session) return;
+    if (!window.confirm('Confirmer la réception du paiement ? La facture sera envoyée au responsable.')) return;
 
-  const champ = { width: 120, padding: 6, boxSizing: 'border-box' as const };
+    setErreur('');
+    setMessage('');
+    setEnvoi(true);
+    try {
+      await confirmerReceptionPaiement(detail.commande.idCommande, session.idUser);
+      setMessage('La réception du paiement est confirmée.');
+      charger();
+    } catch (err: any) {
+      setErreur(err?.response?.data?.message ?? 'La confirmation de la réception a échoué. Réessayez.');
+    } finally {
+      setEnvoi(false);
+    }
+  }
+
+  const boutonRetour = (
+    <Link to="/commandes" className="btn-lien" aria-label="Revenir à la liste des commandes">
+      <ArrowLeft size={16} aria-hidden="true" />
+      Retour
+    </Link>
+  );
 
   return (
-    <div className="dash">
-      <Sidebar />
-      <main className="dash-main">
-        <header className="dash-header">
-          <h1>{detail ? `Commande du ${formaterDate(detail.commande.dateCommande)}` : 'Commande'}</h1>
-          <button type="button" style={boutonLien} onClick={() => navigate('/commandes')}>
-            Retour
-          </button>
-        </header>
+    <AppLayout
+      titre={detail ? `Commande du ${formaterDate(detail.commande.dateCommande)}` : 'Détail de la commande'}
+      actionEntete={boutonRetour}
+    >
+      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
+      {message && <Alerte type="succes">{message}</Alerte>}
 
-        {erreur && !detail && (
-          <section className="card"><p style={{ color: '#ef4444' }}>{erreur}</p></section>
-        )}
+      {chargement && !detail && !erreur && (
+        <div className="dash-chargement" role="status">
+          <span className="dash-spinner" aria-hidden="true" />
+          <span>Chargement de la commande…</span>
+        </div>
+      )}
 
-        {detail && (
-          <>
-            <section className="card">
-              <p>
-                <strong>Coopérative :</strong> {detail.commande.nomCoop} ·{' '}
-                <strong>Statut :</strong> {LIBELLES[detail.commande.statutCommande]} ·{' '}
-                <strong>Paiement :</strong>{' '}
-                {detail.commande.statutPaiement === 'PAYE' ? 'Payé' : 'Non payé'}
-              </p>
-              <p>
-                <strong>Acceptée le :</strong> {formaterDate(detail.commande.dateAcceptation)} ·{' '}
-                <strong>Livrée le :</strong> {formaterDate(detail.commande.dateLivraison)}
-              </p>
-              <p style={{ fontSize: 18 }}>
-                <strong>Montant total :</strong> {formaterAr(montantAffiche)}
-                <span style={{ fontSize: 13, color: 'var(--texte-doux)', marginLeft: 10 }}>{libelleMontant}</span>
-              </p>
+      {detail && (
+        <>
+          <p className="inscription-intro">
+            Référence <strong>{detail.commande.idCommande}</strong> · {detail.commande.nomCoop}
+          </p>
 
-              <BoutonFacture
-                idCommande={detail.commande.idCommande}
-                statut={detail.commande.statutCommande}
-              />
+          {/* Chiffres clés */}
+          <section className="app-stats" aria-label="Chiffres clés de la commande">
+            <div className="app-stat">
+              <span className="app-stat-valeur app-stat-total">{formaterAr(montantAffiche)}</span>
+              <span className="app-stat-libelle">{libelleMontant}</span>
+            </div>
+            <div className="app-stat">
+              <span className="app-stat-valeur app-stat-membres">{formaterKg(quantiteDemandee)}</span>
+              <span className="app-stat-libelle">Quantité demandée</span>
+            </div>
+            <div className="app-stat">
+              <span className="app-stat-valeur app-stat-membres">{detail.lignes.length}</span>
+              <span className="app-stat-libelle">Lignes</span>
+            </div>
+          </section>
+
+          {/* Informations */}
+          <section className="card" aria-labelledby="titre-infos-commande">
+            <h2 id="titre-infos-commande" className="carte-titre">Informations</h2>
+
+            <dl className="commande-resume">
+              <div>
+                <dt>Coopérative</dt>
+                <dd>{detail.commande.nomCoop}</dd>
+              </div>
+              <div>
+                <dt>Statut</dt>
+                <dd>
+                  <span className={`badge ${CLASSES[detail.commande.statutCommande]}`}>
+                    {LIBELLES[detail.commande.statutCommande]}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Paiement</dt>
+                <dd>
+                  <span className={`badge ${detail.commande.dateConfirmationPaiement ? 'livree' : 'attente'}`}>
+                    {detail.commande.statutPaiement !== 'PAYE'
+                      ? 'Non payé'
+                      : detail.commande.dateConfirmationPaiement
+                        ? 'Payé et confirmé'
+                        : 'Payé, à confirmer'}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Acceptée le</dt>
+                <dd>{formaterDate(detail.commande.dateAcceptation)}</dd>
+              </div>
+              <div>
+                <dt>Livrée le</dt>
+                <dd>{formaterDate(detail.commande.dateLivraison)}</dd>
+              </div>
+            </dl>
+
+          </section>
+
+          {/* Paiement : responsable uniquement, tant que la réception n'est pas confirmée */}
+          {peutPayer && !detail.commande.dateConfirmationPaiement && (
+            <section className="card" aria-labelledby="titre-paiement">
+              <h2 id="titre-paiement" className="carte-titre">Paiement</h2>
+
+              <div className="commande-paiement">
+                <div className="filtre">
+                  <label htmlFor="paiement-statut" className="filtre-label">Statut de paiement</label>
+                  <select
+                    id="paiement-statut"
+                    className="filtre-champ"
+                    value={paiement}
+                    onChange={(e) => setPaiement(e.target.value as 'PAYE' | 'NON_PAYE')}
+                  >
+                    <option value="NON_PAYE">Non payé</option>
+                    <option value="PAYE">Payé</option>
+                  </select>
+                </div>
+
+                <div className="filtre">
+                  <span className="filtre-label filtre-label-vide" aria-hidden="true">Action</span>
+                  <button
+                    type="button"
+                    className="btn-primary commande-bouton-pleine"
+                    disabled={envoi}
+                    onClick={enregistrerPaiement}
+                  >
+                    <Wallet size={16} aria-hidden="true" />
+                    Enregistrer le paiement
+                  </button>
+                </div>
+              </div>
             </section>
+          )}
 
-            {peutPayer && (
-              <section className="card" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                <strong>Statut de paiement :</strong>
-                <select
-                  value={paiement}
-                  onChange={(e) => setPaiement(e.target.value as 'PAYE' | 'NON_PAYE')}
-                  style={{ padding: 8 }}
-                >
-                  <option value="NON_PAYE">Non payé</option>
-                  <option value="PAYE">Payé</option>
-                </select>
-                <button type="button" className="btn-primary" disabled={envoi} onClick={enregistrerPaiement}>
-                  Enregistrer le paiement
+          {/* Confirmation de réception : président uniquement */}
+          {peutConfirmerReception && (
+            <section className="card" aria-labelledby="titre-reception">
+              <h2 id="titre-reception" className="carte-titre">Réception du paiement</h2>
+              <p className="inscription-intro">
+                Le responsable a marqué ce paiement comme effectué. Confirmez sa réception : la facture sera
+                envoyée automatiquement au responsable.
+              </p>
+              <div className="commande-actions">
+                <button type="button" className="btn-primary" disabled={envoi} onClick={confirmerReception}>
+                  <Check size={16} aria-hidden="true" />
+                  Confirmer la réception du paiement
                 </button>
-                {message && <span style={{ color: 'var(--accent)' }}>{message}</span>}
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
-            <section className="card">
-              <h3>Lignes de la commande</h3>
-              <table className="table">
+          {/* Lignes de la commande */}
+          <section className="card" aria-labelledby="titre-lignes-commande">
+            <div className="carte-entete">
+              <h2 id="titre-lignes-commande" className="carte-titre">Lignes de la commande</h2>
+            </div>
+
+            <div className="table-wrap">
+              <table className="table commande-table">
+                <caption className="sr-only">Lignes de la commande, avec les quantités et les montants</caption>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Membre producteur</th>
-                    <th>Lieu</th>
-                    <th>Date de récolte</th>
-                    <th>Demandée</th>
-                    <th>Disponible</th>
-                    <th>Confirmée</th>
-                    <th>Prix (Ar/kg)</th>
-                    <th>Montant</th>
+                    <th scope="col">Produit</th>
+                    <th scope="col">Membre producteur</th>
+                    <th scope="col">Lieu</th>
+                    <th scope="col">Date de récolte</th>
+                    <th scope="col" className="col-num">Demandée</th>
+                    <th scope="col" className="col-num">Disponible</th>
+                    <th scope="col" className="col-num">Confirmée</th>
+                    <th scope="col" className="col-num">Prix (Ar/kg)</th>
+                    <th scope="col" className="col-num">Montant</th>
                   </tr>
                 </thead>
                 <tbody>
                   {detail.lignes.map((l) => (
                     <tr key={l.idLigneCommande}>
-                      <td>{l.nomProduit}</td>
-                      <td>{l.prenomMembre} {l.nomMembre}</td>
-                      <td>{l.districtMembre} · {l.communeMembre} · {l.fokotanyMembre}</td>
-                      <td>{formaterDate(l.dateRecolte)}</td>
-                      <td>{formaterKg(l.quantiteDemandee)}</td>
-                      <td>{formaterKg(l.quantiteRestanteRecolte)}</td>
+                      <td className="col-fort">{l.nomProduit}</td>
+                      <td>{`${l.prenomMembre ?? ''} ${l.nomMembre ?? ''}`.trim()}</td>
                       <td>
+                        {l.communeMembre}
+                        <small className="app-code">
+                          {l.districtMembre} · {l.fokotanyMembre}
+                        </small>
+                      </td>
+                      <td>{formaterDate(l.dateRecolte)}</td>
+                      <td className="col-num">{formaterKg(l.quantiteDemandee)}</td>
+                      <td className="col-num">{formaterKg(l.quantiteRestanteRecolte)}</td>
+                      <td className="col-num">
                         {peutTraiter ? (
                           <input
                             type="number"
                             min="0"
                             step="0.01"
+                            className="filtre-champ commande-saisie"
+                            aria-label={`Quantité confirmée pour ${l.nomProduit}`}
                             value={saisie[l.idLigneCommande] ?? ''}
                             onChange={(e) =>
                               setSaisie((s) => ({ ...s, [l.idLigneCommande]: e.target.value }))
                             }
-                            style={champ}
                           />
                         ) : (
                           formaterKg(l.quantiteConfirmee)
                         )}
                       </td>
-                      <td>{formaterAr(l.prixUnitaire)}</td>
-                      <td><strong>{formaterAr(montantLigne(l))}</strong></td>
+                      <td className="col-num">{formaterAr(l.prixUnitaire)}</td>
+                      <td className="col-num">
+                        <strong>{formaterAr(montantLigne(l))}</strong>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <td colSpan={8} style={{ textAlign: 'right', fontWeight: 600 }}>Total</td>
-                    <td style={{ fontWeight: 700 }}>{formaterAr(montantAffiche)}</td>
+                    <td colSpan={8}>Total</td>
+                    <td className="col-num">{formaterAr(montantAffiche)}</td>
                   </tr>
                 </tfoot>
               </table>
+            </div>
 
-              {erreur && <p style={{ color: '#ef4444', marginTop: 12 }}>{erreur}</p>}
-
-              {peutTraiter && (
-                <div style={{ display: 'flex', gap: 12, marginTop: 16 }}>
-                  <button type="button" className="btn-primary" disabled={envoi} onClick={accepter}>
-                    {envoi ? 'Traitement...' : 'Accepter la commande'}
+            {(peutTraiter || peutAnnuler) && (
+              <div className="commande-actions">
+                {peutAnnuler && (
+                  <button type="button" className="btn-danger" disabled={envoi} onClick={annuler}>
+                    <XCircle size={16} aria-hidden="true" />
+                    Annuler la commande
                   </button>
-                  <button type="button" disabled={envoi} onClick={refuser} style={{ ...boutonLien, color: '#ef4444' }}>
-                    Refuser
-                  </button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+                )}
+                {peutTraiter && (
+                  <>
+                    <button type="button" className="btn-danger" disabled={envoi} onClick={refuser}>
+                      <XCircle size={16} aria-hidden="true" />
+                      Refuser
+                    </button>
+                    <button type="button" className="btn-primary" disabled={envoi} onClick={accepter}>
+                      <Check size={16} aria-hidden="true" />
+                      {envoi ? 'Traitement…' : 'Accepter la commande'}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+    </AppLayout>
   );
 }

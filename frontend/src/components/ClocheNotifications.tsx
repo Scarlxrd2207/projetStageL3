@@ -54,10 +54,21 @@ export default function ClocheNotifications() {
 
   useMaj(charger);
 
+  // Échap ferme le panneau
+  useEffect(() => {
+    if (!ouvert) return;
+    function touche(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOuvert(false);
+    }
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [ouvert]);
+
   function basculer() {
     const nouvelEtat = !ouvert;
     setOuvert(nouvelEtat);
     if (nouvelEtat) {
+      // Ouvrir le panneau marque les notifications comme vues
       ecrireVus(idUser, { ...lireVus(idUser), notifications: liste.length });
       setVu(liste.length);
     }
@@ -69,20 +80,33 @@ export default function ClocheNotifications() {
   }
 
   const badge = Math.max(0, liste.length - vu);
+  const libelle = badge > 0 ? `${t('notif.titre')}, ${badge} nouvelle${badge > 1 ? 's' : ''}` : t('notif.titre');
 
   return (
-    <>
-      <button type="button" className="bouton-icone" aria-label={t('notif.titre')} onClick={basculer}>
-        <Bell size={20} />
-        {badge > 0 && <span className="cloche-badge">{badge > 9 ? '9+' : badge}</span>}
+    <div className="cloche">
+      <button
+        type="button"
+        className="bouton-icone cloche-bouton"
+        aria-label={libelle}
+        aria-expanded={ouvert}
+        aria-haspopup="true"
+        onClick={basculer}
+      >
+        <Bell size={20} aria-hidden="true" />
+        {badge > 0 && (
+          <span className="cloche-badge" aria-hidden="true">
+            {badge > 9 ? '9+' : badge}
+          </span>
+        )}
       </button>
 
       <AlerteStock />
 
       {ouvert && (
         <>
-          <div className="overlay-leger" onClick={() => setOuvert(false)} />
-          <div className="cloche-panneau">
+          <div className="overlay-leger" onClick={() => setOuvert(false)} aria-hidden="true" />
+
+          <div className="cloche-panneau" role="region" aria-label={t('notif.titre')}>
             <div className="cloche-entete">
               <strong>{t('notif.titre')}</strong>
               <span className="texte-doux petit">
@@ -90,28 +114,32 @@ export default function ClocheNotifications() {
               </span>
             </div>
 
-            {liste.length === 0 && (
-              <p className="texte-doux" style={{ padding: 16 }}>{t('notif.vide')}</p>
+            {liste.length === 0 ? (
+              <p className="cloche-vide">{t('notif.vide')}</p>
+            ) : (
+              <ul className="cloche-liste">
+                {liste.map((n) => {
+                  const Icone = ICONES[n.type];
+                  return (
+                    <li key={n.id}>
+                      <button type="button" className="notif-item" onClick={() => ouvrir(n)}>
+                        <span className="notif-icone" aria-hidden="true">
+                          <Icone size={18} />
+                        </span>
+                        <span className="notif-corps">
+                          <span className="notif-titre">{n.titre}</span>
+                          <span className="notif-contenu">{n.contenu}</span>
+                          <span className="notif-date">{formaterDate(n.date)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-
-            {liste.map((n) => {
-              const Icone = ICONES[n.type];
-              return (
-                <div key={n.id} className="notif-item" onClick={() => ouvrir(n)}>
-                  <span className="notif-icone">
-                    <Icone size={18} />
-                  </span>
-                  <div className="notif-corps">
-                    <div className="notif-titre">{n.titre}</div>
-                    <div className="notif-contenu">{n.contenu}</div>
-                    <div className="notif-date">{formaterDate(n.date)}</div>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }

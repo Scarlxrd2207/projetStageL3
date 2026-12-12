@@ -10,8 +10,8 @@ import {
 const router = Router();
 
 router.get('/', getProduits);
-router.get('/:id', getProduit);
 router.post('/', postProduit);
+router.get('/:id', getProduit);
 router.put('/:id', putProduit);
 router.delete('/:id', deleteProduit);
 

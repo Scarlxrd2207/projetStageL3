@@ -27,12 +27,15 @@ export function messageErreur(err: unknown, defaut: string): string {
   return `${defaut} : le serveur ne répond pas, vérifiez qu'il est lancé`;
 }
 
-export async function getTableau(du?: string, au?: string): Promise<TableauStats> {
+// Tableau de bord des statistiques.
+// Les paramètres vides ne sont pas envoyés : le serveur reçoit seulement les filtres actifs.
+export async function getTableau(du?: string, au?: string, idProduit?: string): Promise<TableauStats> {
   const { data } = await api.get<TableauStats>('/statistiques', {
     params: {
       idUser: lireSession()?.idUser ?? '',
       ...(du ? { du } : {}),
       ...(au ? { au } : {}),
+      ...(idProduit ? { idProduit } : {}),
     },
   });
   return data;

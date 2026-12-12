@@ -1,8 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserCircle, ShieldCheck, Settings, LogOut, Sun, Moon, Check, Languages, Pencil, Save } from 'lucide-react';
-import Sidebar from '../../components/Sidebar';
+import {
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Languages,
+  LogOut,
+  Moon,
+  Palette,
+  Pencil,
+  Save,
+  Settings,
+  ShieldCheck,
+  Sun,
+  UserCircle,
+  X,
+} from 'lucide-react';
+import AppLayout from '../../components/AppLayout';
+import Alerte from '../../components/Alerte';
 import { getProfil, modifierProfil, changerMotDePasse } from '../../services/profil.service';
 import type { Profil, DonneesIdentite } from '../../services/profil.service';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,15 +28,40 @@ import { LANGUES } from '../../i18n/traductions';
 import { effacerSession } from '../../utils/session';
 import { deconnecterTempsReel } from '../../services/socket';
 import '../../styles/dashboard.css';
-import '../../styles/tiroir.css';
+import '../CoopViews/cooperative.css';
+import './profil.css';
 
 type Onglet = 'compte' | 'securite' | 'parametres';
 
-// "1985-04-12" devient "12/04/1985"
-function formaterDate(iso: string | null): string {
-  if (!iso) return '—';
-  const [annee, mois, jour] = iso.split('-');
+const LONGUEUR_MIN_MOT_DE_PASSE = 6;
+const DUREE_MESSAGE_MS = 5000;
+
+const TITRES_ONGLET: Record<Onglet, string> = {
+  compte: 'Mon profil',
+  securite: 'Sécurité',
+  parametres: 'Paramètres',
+};
+
+// "1985-04-12" devient "12/04/1985" ; renvoie null si la date est absente
+function formaterDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const [annee, mois, jour] = iso.slice(0, 10).split('-');
   return `${jour}/${mois}/${annee}`;
+}
+
+// Valeur affichée, ou un texte explicite si elle n'est pas renseignée
+function Valeur({ valeur }: { valeur?: string | null }) {
+  return valeur ? <>{valeur}</> : <span className="profil-vide">Non renseigné</span>;
+}
+
+// Une ligne d'information : libellé à gauche, valeur à droite
+function Ligne({ libelle, children }: { libelle: string; children: React.ReactNode }) {
+  return (
+    <div className="info-ligne">
+      <dt>{libelle}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
 }
 
 export default function ProfilPage() {
@@ -29,9 +71,10 @@ export default function ProfilPage() {
 
   const [onglet, setOnglet] = useState<Onglet>('compte');
   const [profil, setProfil] = useState<Profil | null>(null);
+  const [chargement, setChargement] = useState(true);
   const [erreurChargement, setErreurChargement] = useState('');
 
-  // Modification du compte
+  // Modification des informations
   const [edition, setEdition] = useState(false);
   const [formulaire, setFormulaire] = useState<DonneesIdentite>({
     email: '', nom: '', prenom: '', adresse: '', dateNaissance: '',
@@ -43,9 +86,15 @@ export default function ProfilPage() {
   const [ancien, setAncien] = useState('');
   const [nouveau, setNouveau] = useState('');
   const [confirmation, setConfirmation] = useState('');
+  const [voirMotDePasse, setVoirMotDePasse] = useState(false);
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
   const [envoi, setEnvoi] = useState(false);
+
+  // Focus : entrée dans le formulaire, retour sur « Modifier » à la sortie
+  const boutonModifierRef = useRef<HTMLButtonElement>(null);
+  const premierChampRef = useRef<HTMLInputElement>(null);
+  const reprendreFocusRef = useRef(false);
 
   function remplirFormulaire(p: Profil) {
     setFormulaire({
@@ -57,14 +106,56 @@ export default function ProfilPage() {
     });
   }
 
-  useEffect(() => {
+  function chargerProfil() {
+    setChargement(true);
+    setErreurChargement('');
     getProfil()
       .then((p) => {
         setProfil(p);
         remplirFormulaire(p);
       })
-      .catch((err: any) => setErreurChargement(err?.response?.data?.message ?? 'Profil introuvable'));
+      .catch((err: any) =>
+        setErreurChargement(err?.response?.data?.message ?? 'Le profil n’a pas pu être chargé. Réessayez.')
+      )
+      .finally(() => setChargement(false));
+  }
+
+  useEffect(() => {
+    chargerProfil();
   }, []);
+
+  useEffect(() => {
+    if (!messageCompte) return;
+    const t = setTimeout(() => setMessageCompte(''), DUREE_MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [messageCompte]);
+
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => setMessage(''), DUREE_MESSAGE_MS);
+    return () => clearTimeout(t);
+  }, [message]);
+
+  useEffect(() => {
+    if (edition) {
+      premierChampRef.current?.focus();
+    } else if (reprendreFocusRef.current) {
+      reprendreFocusRef.current = false;
+      boutonModifierRef.current?.focus();
+    }
+  }, [edition]);
+
+  function ouvrirEdition() {
+    setMessageCompte('');
+    reprendreFocusRef.current = true;
+    setEdition(true);
+  }
+
+  function annulerEdition() {
+    if (profil) remplirFormulaire(profil);
+    setErreurCompte('');
+    setEdition(false);
+  }
 
   async function enregistrerCompte(e: FormEvent) {
     e.preventDefault();
@@ -75,26 +166,30 @@ export default function ProfilPage() {
       const p = await modifierProfil(formulaire);
       setProfil(p);
       remplirFormulaire(p);
+      setMessageCompte('Vos informations ont été enregistrées.');
       setEdition(false);
-      setMessageCompte('Informations enregistrées');
     } catch (err: any) {
-      setErreurCompte(err?.response?.data?.message ?? 'Enregistrement impossible');
+      setErreurCompte(
+        err?.response?.data?.message ?? 'L’enregistrement a échoué. Vérifiez les champs, puis réessayez.'
+      );
     } finally {
       setEnvoi(false);
     }
   }
 
-  async function changer(e: FormEvent) {
+  async function soumettreMotDePasse(e: FormEvent) {
     e.preventDefault();
     setErreur('');
     setMessage('');
 
-    if (nouveau.length < 6) {
-      setErreur('Le nouveau mot de passe doit contenir au moins 6 caractères');
+    if (nouveau.length < LONGUEUR_MIN_MOT_DE_PASSE) {
+      setErreur(`Le nouveau mot de passe doit contenir au moins ${LONGUEUR_MIN_MOT_DE_PASSE} caractères.`);
+      document.getElementById('pw-nouveau')?.focus();
       return;
     }
     if (nouveau !== confirmation) {
-      setErreur('Les deux mots de passe ne sont pas identiques');
+      setErreur('Les deux mots de passe ne sont pas identiques.');
+      document.getElementById('pw-confirmation')?.focus();
       return;
     }
 
@@ -106,7 +201,7 @@ export default function ProfilPage() {
       setNouveau('');
       setConfirmation('');
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Modification impossible');
+      setErreur(err?.response?.data?.message ?? 'La modification a échoué. Vérifiez votre mot de passe actuel.');
     } finally {
       setEnvoi(false);
     }
@@ -119,185 +214,363 @@ export default function ProfilPage() {
     navigate('/login');
   }
 
-  const libelleRole = profil?.role === 'PRESIDENT' ? t('role.president') : t('role.responsable');
-  const nomComplet = profil?.nom || profil?.prenom ? `${profil?.prenom ?? ''} ${profil?.nom ?? ''}`.trim() : profil?.email ?? '';
+  const estPresident = profil?.role === 'PRESIDENT';
+  const libelleRole = estPresident ? t('role.president') : t('role.responsable');
+  const nomComplet =
+    profil?.nom || profil?.prenom
+      ? `${profil?.prenom ?? ''} ${profil?.nom ?? ''}`.trim()
+      : profil?.email ?? '';
   const initiale = (profil?.prenom || profil?.email || '?').charAt(0).toUpperCase();
-
-  const champ = { width: '100%', padding: 10, marginBottom: 14, borderRadius: 10, boxSizing: 'border-box' as const };
-  const label = { display: 'block', marginBottom: 4, color: 'var(--texte-doux)', fontSize: 13 };
+  const aujourdhui = new Date().toISOString().slice(0, 10);
 
   return (
-    <div className="dash">
-      <Sidebar />
-      <main className="dash-main">
-        <header className="dash-header">
-          <h1>{t('profil.titre')}</h1>
-        </header>
+    <AppLayout titre={TITRES_ONGLET[onglet]}>
+      {erreurChargement && (
+        <Alerte type="erreur">
+          {erreurChargement}{' '}
+          <button type="button" className="btn-lien" onClick={chargerProfil}>
+            Réessayer
+          </button>
+        </Alerte>
+      )}
 
-        {erreurChargement && (
-          <section className="card"><p style={{ color: '#ef4444' }}>{erreurChargement}</p></section>
-        )}
+      {chargement && !profil && !erreurChargement && (
+        <div className="dash-chargement" role="status">
+          <span className="dash-spinner" aria-hidden="true" />
+          <span>Chargement du profil…</span>
+        </div>
+      )}
 
-        {profil && (
-          <div className="profil-page">
-            <aside className="card">
-              <div className="entete-profil" style={{ marginBottom: 18 }}>
-                <span className="avatar-grand">{initiale}</span>
-                <div style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomComplet}</strong>
-                  <span className="texte-doux petit">{libelleRole}</span>
-                </div>
+      {profil && (
+        <div className="profil-page">
+          {/* ===== Colonne gauche : identité et sections ===== */}
+          <aside className="card profil-colonne" aria-label="Identité et sections du profil">
+            <div className="profil-identite">
+              <span className="profil-avatar" aria-hidden="true">{initiale}</span>
+              <div className="profil-identite-texte">
+                <strong>{nomComplet}</strong>
+                <span>{libelleRole}</span>
               </div>
+            </div>
 
-              <nav className="profil-menu">
-                <button type="button" className={onglet === 'compte' ? 'actif' : ''} onClick={() => setOnglet('compte')}>
-                  <UserCircle size={18} /> {t('profil.compte')}
-                </button>
-                <button type="button" className={onglet === 'securite' ? 'actif' : ''} onClick={() => setOnglet('securite')}>
-                  <ShieldCheck size={18} /> {t('profil.securite')}
-                </button>
-                <button type="button" className={onglet === 'parametres' ? 'actif' : ''} onClick={() => setOnglet('parametres')}>
-                  <Settings size={18} /> {t('profil.parametres')}
-                </button>
-                <button type="button" className="danger" onClick={deconnexion}>
-                  <LogOut size={18} /> {t('profil.deconnexion')}
-                </button>
-              </nav>
-            </aside>
+            <nav className="profil-menu" aria-label="Sections du profil">
+              <button
+                type="button"
+                className={onglet === 'compte' ? 'actif' : ''}
+                aria-current={onglet === 'compte' ? 'page' : undefined}
+                onClick={() => setOnglet('compte')}
+              >
+                <UserCircle size={18} aria-hidden="true" />
+                {t('profil.compte')}
+              </button>
+              <button
+                type="button"
+                className={onglet === 'securite' ? 'actif' : ''}
+                aria-current={onglet === 'securite' ? 'page' : undefined}
+                onClick={() => setOnglet('securite')}
+              >
+                <ShieldCheck size={18} aria-hidden="true" />
+                {t('profil.securite')}
+              </button>
+              <button
+                type="button"
+                className={onglet === 'parametres' ? 'actif' : ''}
+                aria-current={onglet === 'parametres' ? 'page' : undefined}
+                onClick={() => setOnglet('parametres')}
+              >
+                <Settings size={18} aria-hidden="true" />
+                {t('profil.parametres')}
+              </button>
+            </nav>
 
-            <section>
-              {onglet === 'compte' && (
-                <div className="card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <h3 style={{ margin: 0 }}>{t('profil.infos')}</h3>
-                    {!edition && (
-                      <button type="button" className="btn-primary" onClick={() => setEdition(true)}
-                        style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                        <Pencil size={16} /> Modifier
-                      </button>
+            <div className="profil-sortie">
+              <button type="button" className="profil-deconnexion" onClick={deconnexion}>
+                <LogOut size={18} aria-hidden="true" />
+                {t('profil.deconnexion')}
+              </button>
+            </div>
+          </aside>
+
+          {/* ===== Colonne droite : contenu de la section ===== */}
+          <section className="profil-contenu" aria-labelledby="titre-section-profil">
+            <h2 id="titre-section-profil" className="sr-only">{TITRES_ONGLET[onglet]}</h2>
+
+            {/* ----- Informations du compte ----- */}
+            {onglet === 'compte' && (
+              <div className="card">
+                <div className="carte-entete-profil">
+                  <h3 className="carte-titre">Informations du compte</h3>
+                  {!edition && (
+                    <button ref={boutonModifierRef} type="button" className="btn-primary" onClick={ouvrirEdition}>
+                      <Pencil size={16} aria-hidden="true" />
+                      Modifier
+                    </button>
+                  )}
+                </div>
+
+                {messageCompte && <Alerte type="succes">{messageCompte}</Alerte>}
+
+                {!edition && (
+                  <dl className="info-liste">
+                    <Ligne libelle="Identifiant">
+                      <Valeur valeur={profil.idUser} />
+                    </Ligne>
+                    <Ligne libelle="Nom">
+                      <Valeur valeur={profil.nom} />
+                    </Ligne>
+                    <Ligne libelle="Prénom">
+                      <Valeur valeur={profil.prenom} />
+                    </Ligne>
+                    <Ligne libelle="Date de naissance">
+                      <Valeur valeur={formaterDate(profil.dateNaissance)} />
+                    </Ligne>
+                    <Ligne libelle="Adresse">
+                      <Valeur valeur={profil.adresse} />
+                    </Ligne>
+                    <Ligne libelle="E-mail">
+                      <Valeur valeur={profil.email} />
+                    </Ligne>
+                    <Ligne libelle="Rôle">
+                      <Valeur valeur={libelleRole} />
+                    </Ligne>
+                    {estPresident && (
+                      <Ligne libelle="Coopérative">
+                        <Valeur valeur={profil.nomCoop ?? profil.idCoop} />
+                      </Ligne>
                     )}
+                  </dl>
+                )}
+
+                {edition && (
+                  <form onSubmit={enregistrerCompte} noValidate aria-busy={envoi} className="profil-form">
+                    <div className="profil-champs">
+                      <div className="filtre">
+                        <label htmlFor="pf-nom" className="filtre-label">Nom</label>
+                        <input
+                          ref={premierChampRef}
+                          id="pf-nom"
+                          className="filtre-champ"
+                          autoComplete="family-name"
+                          value={formulaire.nom}
+                          onChange={(e) => setFormulaire({ ...formulaire, nom: e.target.value })}
+                        />
+                      </div>
+                      <div className="filtre">
+                        <label htmlFor="pf-prenom" className="filtre-label">Prénom</label>
+                        <input
+                          id="pf-prenom"
+                          className="filtre-champ"
+                          autoComplete="given-name"
+                          value={formulaire.prenom}
+                          onChange={(e) => setFormulaire({ ...formulaire, prenom: e.target.value })}
+                        />
+                      </div>
+                      <div className="filtre">
+                        <label htmlFor="pf-naissance" className="filtre-label">Date de naissance</label>
+                        <input
+                          id="pf-naissance"
+                          className="filtre-champ"
+                          type="date"
+                          max={aujourdhui}
+                          value={formulaire.dateNaissance}
+                          onChange={(e) => setFormulaire({ ...formulaire, dateNaissance: e.target.value })}
+                        />
+                      </div>
+                      <div className="filtre">
+                        <label htmlFor="pf-adresse" className="filtre-label">Adresse</label>
+                        <input
+                          id="pf-adresse"
+                          className="filtre-champ"
+                          autoComplete="street-address"
+                          value={formulaire.adresse}
+                          onChange={(e) => setFormulaire({ ...formulaire, adresse: e.target.value })}
+                        />
+                      </div>
+                      <div className="filtre">
+                        <label htmlFor="pf-email" className="filtre-label">E-mail</label>
+                        <input
+                          id="pf-email"
+                          className="filtre-champ"
+                          type="email"
+                          autoComplete="email"
+                          value={formulaire.email}
+                          onChange={(e) => setFormulaire({ ...formulaire, email: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    <p className="profil-note">
+                      L’identifiant, le rôle et la coopérative sont gérés par la SOAM et ne se modifient pas ici.
+                    </p>
+
+                    {erreurCompte && <Alerte type="erreur">{erreurCompte}</Alerte>}
+
+                    <div className="profil-actions">
+                      <button type="button" className="btn-secondaire" onClick={annulerEdition} disabled={envoi}>
+                        <X size={16} aria-hidden="true" />
+                        Annuler
+                      </button>
+                      <button type="submit" className="btn-primary" disabled={envoi}>
+                        <Save size={16} aria-hidden="true" />
+                        {envoi ? 'Enregistrement…' : 'Enregistrer'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {/* ----- Sécurité ----- */}
+            {onglet === 'securite' && (
+              <div className="card profil-carte-etroite">
+                <div className="carte-entete-profil">
+                  <h3 className="carte-titre">{t('securite.titre')}</h3>
+                </div>
+
+                {message && <Alerte type="succes">{message}</Alerte>}
+
+                <form onSubmit={soumettreMotDePasse} noValidate aria-busy={envoi} className="profil-champs-verticaux">
+                  <div className="filtre">
+                    <label htmlFor="pw-ancien" className="filtre-label">{t('securite.actuel')}</label>
+                    <input
+                      id="pw-ancien"
+                      className="filtre-champ"
+                      type="password"
+                      autoComplete="current-password"
+                      value={ancien}
+                      onChange={(e) => setAncien(e.target.value)}
+                    />
                   </div>
 
-                  {!edition && (
-                    <>
-                      <div className="ligne-info"><span className="texte-doux">{t('profil.identifiant')}</span><strong>{profil.idUser}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">Nom</span><strong>{profil.nom ?? '—'}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">Prénom</span><strong>{profil.prenom ?? '—'}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">Date de naissance</span><strong>{formaterDate(profil.dateNaissance)}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">Adresse</span><strong>{profil.adresse ?? '—'}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">{t('profil.email')}</span><strong>{profil.email}</strong></div>
-                      <div className="ligne-info"><span className="texte-doux">{t('profil.role')}</span><strong>{libelleRole}</strong></div>
-                      {profil.role === 'PRESIDENT' && (
-                        <div className="ligne-info"><span className="texte-doux">{t('profil.cooperative')}</span><strong>{profil.nomCoop ?? profil.idCoop}</strong></div>
-                      )}
-                      {messageCompte && <p style={{ color: 'var(--accent)', marginTop: 12 }}>{messageCompte}</p>}
-                    </>
-                  )}
+                  <div className="filtre">
+                    <label htmlFor="pw-nouveau" className="filtre-label">{t('securite.nouveau')}</label>
+                    <div className="profil-saisie">
+                      <input
+                        id="pw-nouveau"
+                        className="filtre-champ"
+                        type={voirMotDePasse ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        aria-describedby="pw-aide"
+                        value={nouveau}
+                        onChange={(e) => setNouveau(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="profil-oeil"
+                        aria-label={voirMotDePasse ? 'Masquer les mots de passe' : 'Afficher les mots de passe'}
+                        aria-pressed={voirMotDePasse}
+                        onClick={() => setVoirMotDePasse((v) => !v)}
+                      >
+                        {voirMotDePasse ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                      </button>
+                    </div>
+                    <span id="pw-aide" className="profil-aide">
+                      {LONGUEUR_MIN_MOT_DE_PASSE} caractères minimum
+                    </span>
+                  </div>
 
-                  {edition && (
-                    <form onSubmit={enregistrerCompte} noValidate>
-                      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                        <div style={{ flex: 1, minWidth: 200 }}>
-                          <label style={label}>Nom</label>
-                          <input style={champ} value={formulaire.nom} onChange={(e) => setFormulaire({ ...formulaire, nom: e.target.value })} />
-                        </div>
-                        <div style={{ flex: 1, minWidth: 200 }}>
-                          <label style={label}>Prénom</label>
-                          <input style={champ} value={formulaire.prenom} onChange={(e) => setFormulaire({ ...formulaire, prenom: e.target.value })} />
-                        </div>
-                      </div>
+                  <div className="filtre">
+                    <label htmlFor="pw-confirmation" className="filtre-label">{t('securite.confirmer')}</label>
+                    <input
+                      id="pw-confirmation"
+                      className="filtre-champ"
+                      type={voirMotDePasse ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      value={confirmation}
+                      onChange={(e) => setConfirmation(e.target.value)}
+                    />
+                  </div>
 
-                      <label style={label}>Date de naissance</label>
-                      <input style={champ} type="date" max={new Date().toISOString().slice(0, 10)}
-                        value={formulaire.dateNaissance} onChange={(e) => setFormulaire({ ...formulaire, dateNaissance: e.target.value })} />
+                  {erreur && <Alerte type="erreur">{erreur}</Alerte>}
 
-                      <label style={label}>Adresse</label>
-                      <input style={champ} value={formulaire.adresse} onChange={(e) => setFormulaire({ ...formulaire, adresse: e.target.value })} />
-
-                      <label style={label}>{t('profil.email')}</label>
-                      <input style={champ} type="email" value={formulaire.email} onChange={(e) => setFormulaire({ ...formulaire, email: e.target.value })} />
-
-                      {erreurCompte && <p style={{ color: '#ef4444' }}>{erreurCompte}</p>}
-
-                      <div style={{ display: 'flex', gap: 12 }}>
-                        <button type="submit" className="btn-primary" disabled={envoi} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                          <Save size={16} /> {envoi ? t('commun.chargement') : t('commun.enregistrer')}
-                        </button>
-                        <button type="button" onClick={() => { setEdition(false); remplirFormulaire(profil); setErreurCompte(''); }}
-                          style={{ background: 'none', border: '1px solid var(--bordure)', color: 'var(--texte-doux)', padding: '10px 16px', borderRadius: 10, cursor: 'pointer' }}>
-                          {t('commun.annuler')}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
-              )}
-
-              {onglet === 'securite' && (
-                <div className="card" style={{ maxWidth: 560 }}>
-                  <h3>{t('securite.titre')}</h3>
-                  <form onSubmit={changer} noValidate>
-                    <label style={label}>{t('securite.actuel')}</label>
-                    <input style={champ} type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} />
-                    <label style={label}>{t('securite.nouveau')}</label>
-                    <input style={champ} type="password" value={nouveau} onChange={(e) => setNouveau(e.target.value)} />
-                    <label style={label}>{t('securite.confirmer')}</label>
-                    <input style={champ} type="password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} />
-                    {erreur && <p style={{ color: '#ef4444' }}>{erreur}</p>}
-                    {message && <p style={{ color: 'var(--accent)' }}>{message}</p>}
+                  <div className="profil-actions">
                     <button type="submit" className="btn-primary" disabled={envoi}>
+                      <KeyRound size={16} aria-hidden="true" />
                       {envoi ? t('commun.chargement') : t('securite.bouton')}
                     </button>
-                  </form>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* ----- Paramètres ----- */}
+            {onglet === 'parametres' && (
+              <>
+                <div className="card">
+                  <h3 className="carte-titre">{t('param.apparence')}</h3>
+                  <p className="profil-description">{t('param.apparenceDesc')}</p>
+
+                  <div className="theme-cartes" role="group" aria-label={t('param.apparence')}>
+                    <button
+                      type="button"
+                      className={`theme-carte ${theme === 'clair' ? 'actif' : ''}`}
+                      aria-pressed={theme === 'clair'}
+                      onClick={() => setTheme('clair')}
+                    >
+                      <span className="apercu clair" aria-hidden="true" />
+                      <span className="theme-carte-titre">
+                        <Sun size={18} aria-hidden="true" /> {t('param.clair')}
+                        {theme === 'clair' && <Check size={16} className="coche" aria-hidden="true" />}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`theme-carte ${theme === 'sombre' ? 'actif' : ''}`}
+                      aria-pressed={theme === 'sombre'}
+                      onClick={() => setTheme('sombre')}
+                    >
+                      <span className="apercu sombre" aria-hidden="true" />
+                      <span className="theme-carte-titre">
+                        <Moon size={18} aria-hidden="true" /> {t('param.sombre')}
+                        {theme === 'sombre' && <Check size={16} className="coche" aria-hidden="true" />}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`theme-carte ${theme === 'savane' ? 'actif' : ''}`}
+                      aria-pressed={theme === 'savane'}
+                      onClick={() => setTheme('savane')}
+                    >
+                      <span className="apercu savane" aria-hidden="true" />
+                      <span className="theme-carte-titre">
+                        <Palette size={18} aria-hidden="true" /> Savane
+                        {theme === 'savane' && <Check size={16} className="coche" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  </div>
                 </div>
-              )}
 
-              {onglet === 'parametres' && (
-                <>
-                  <div className="card" style={{ marginBottom: 18 }}>
-                    <h3>{t('param.apparence')}</h3>
-                    <p className="texte-doux">{t('param.apparenceDesc')}</p>
-                    <div className="theme-cartes" style={{ marginTop: 16 }}>
-                      <button type="button" className={`theme-carte ${theme === 'clair' ? 'actif' : ''}`} onClick={() => setTheme('clair')}>
-                        <div className="apercu clair" />
-                        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <Sun size={18} /> {t('param.clair')}
-                          {theme === 'clair' && <Check size={16} style={{ color: 'var(--accent)' }} />}
-                        </span>
-                      </button>
-                      <button type="button" className={`theme-carte ${theme === 'sombre' ? 'actif' : ''}`} onClick={() => setTheme('sombre')}>
-                        <div className="apercu sombre" />
-                        <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <Moon size={18} /> {t('param.sombre')}
-                          {theme === 'sombre' && <Check size={16} style={{ color: 'var(--accent)' }} />}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
+                <div className="card">
+                  <h3 className="carte-titre">{t('param.langue')}</h3>
+                  <p className="profil-description">{t('param.langueDesc')}</p>
 
-                  <div className="card">
-                    <h3>{t('param.langue')}</h3>
-                    <p className="texte-doux">{t('param.langueDesc')}</p>
-                    <div className="theme-cartes" style={{ marginTop: 16 }}>
-                      {LANGUES.map((l) => {
-                        const actif = langue === l.code;
-                        return (
-                          <button key={l.code} type="button" className={`theme-carte ${actif ? 'actif' : ''}`} onClick={() => setLangue(l.code)}>
-                            <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <Languages size={18} /> {l.libelle}
-                              {actif && <Check size={16} style={{ color: 'var(--accent)' }} />}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                  <div className="theme-cartes" role="group" aria-label={t('param.langue')}>
+                    {LANGUES.map((l) => {
+                      const actif = langue === l.code;
+                      return (
+                        <button
+                          key={l.code}
+                          type="button"
+                          className={`theme-carte ${actif ? 'actif' : ''}`}
+                          aria-pressed={actif}
+                          onClick={() => setLangue(l.code)}
+                        >
+                          <span className="theme-carte-titre">
+                            <Languages size={18} aria-hidden="true" /> {l.libelle}
+                            {actif && <Check size={16} className="coche" aria-hidden="true" />}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
-                </>
-              )}
-            </section>
-          </div>
-        )}
-      </main>
-    </div>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+    </AppLayout>
   );
 }

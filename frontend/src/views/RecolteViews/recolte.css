@@ -1,0 +1,45 @@
+/* =====================================================================
+   recolte.css : pages Récoltes (liste, déclaration, modification).
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+.recolte-filtres {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 260px));
+  justify-content: start;
+  align-items: end;
+}
+
+.recolte-filtres .filtre-bouton {
+  width: auto;
+}
+
+.recolte-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.recolte-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--rayon-m);
+  background: var(--fond-side);
+  color: var(--texte);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.recolte-info svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent-texte-lien);
+}
+
+@media (max-width: 640px) {
+  .recolte-filtres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

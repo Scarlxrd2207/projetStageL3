@@ -55,7 +55,6 @@ app.use('/api/commandes', commandeRoutes);
 app.use('/api/factures', factureRoutes);
 app.use('/api/conversations', conversationRoutes);
 app.use('/api/livraisons', livraisonRoutes);
-
 // Contrôle de la connexion à la base
 app.get('/db-test', async (_req, res) => {
   try {

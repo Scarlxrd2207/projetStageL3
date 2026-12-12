@@ -1,0 +1,64 @@
+/* =====================================================================
+   Livraison.css : pages Livraisons.
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+.livraisons-filtres {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 260px));
+  justify-content: start;
+  align-items: end;
+}
+
+.livraisons-filtres .filtre-bouton {
+  width: auto;
+}
+
+.btn-confirmer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: none;
+  color: var(--accent-texte-lien);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.btn-confirmer:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-texte);
+}
+
+.btn-confirmer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-confirmer:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.livraison-terminee {
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+@media (max-width: 640px) {
+  .livraisons-filtres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-confirmer {
+    transition: none;
+  }
+}

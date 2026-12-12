@@ -1,4 +1,4 @@
-export type StatutCommande = 'EN_ATTENTE' | 'EN_COURS_LIVRAISON' | 'LIVREE' | 'REFUSEE';
+export type StatutCommande = 'EN_ATTENTE' | 'EN_COURS_LIVRAISON' | 'LIVREE' | 'REFUSEE' | 'ANNULEE';
 export type StatutPaiement = 'PAYE' | 'NON_PAYE';
 
 export interface Commande {
@@ -6,6 +6,7 @@ export interface Commande {
   dateCommande: string;
   dateAcceptation: string | null;
   dateLivraison: string | null;
+  dateConfirmationPaiement: string | null;
   statutCommande: StatutCommande;
   statutPaiement: StatutPaiement;
   idCoop: string;

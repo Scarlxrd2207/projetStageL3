@@ -1,23 +1,26 @@
-/* ===== Thème SOAM : vert, jaune, blanc (première version) =====
-   Vert  : identité, boutons, éléments actifs
-   Jaune : mise en évidence (survol, sélection, marque)
-   Blanc : fonds du mode clair
-   Pas de bordure entre la barre supérieure, le tiroir et le contenu.
-   Chargée en dernier : ses règles remplacent les couleurs précédentes. */
+/* =====================================================================
+   theme-soam.css : palettes des trois thèmes (clair, sombre, savane).
+   Seul fichier qui définit des couleurs. Les autres fichiers CSS
+   n'utilisent que ces variables.
+   ===================================================================== */
 
+/* ----- Valeurs de repli, communes à tous les thèmes ----- */
 :root {
-  --vert-soam: #15803d;
-  --vert-clair: #22c55e;
-  --vert-fonce: #14532d;
-  --jaune-soam: #facc15;
-  --jaune-fonce: #ca8a04;
+  --apercu-clair: linear-gradient(90deg, #fffbeb 0 50%, #15803d 50%);
+  --apercu-sombre: linear-gradient(90deg, #0b1a10 0 50%, #22c55e 50%);
+  --apercu-savane: linear-gradient(120deg, #b5502a 0%, #e0943a 35%, #f8ebda 55%, #aab08c 75%, #5b6b2e 100%);
+  --fond-connexion: #dcefd3;
+  --couleur-erreur: #b91c1c;
+  --notif-rouge: #dc2626;
+  --notif-texte: #ffffff;
 }
 
-/* ----- Mode clair : fond blanc, touches vertes et jaunes ----- */
+/* ----- Clair : vert SOAM, blanc, jaune ----- */
 :root,
 :root[data-theme='clair'] {
   color-scheme: light;
   --fond: #f6f9f3;
+  --fond-connexion: #dcefd3;
   --fond-carte: #ffffff;
   --fond-side: #eef7e8;
   --bordure: #d6e8cc;
@@ -25,14 +28,37 @@
   --texte-doux: #4f6b57;
   --accent: #15803d;
   --accent-texte: #ffffff;
+  --accent-texte-lien: #14532d;
   --survol: #e3f2d9;
   --actif: #fef3c7;
+  --or: #e0a100;
+  --orange: #e65100;
+  --orange-texte: #a23e00;
+  --couleur-erreur: #b91c1c;
+  --presence: #22c55e;
+  --surbrillance: #facc15;
+  --carte-highlight: #15803d;
+  --carte-highlight-texte: #ffffff;
+  --badge-attente-fond: #fff0b3;
+  --badge-attente-texte: #6b4e00;
+  --badge-cours-fond: #ffe0c2;
+  --badge-cours-texte: #8a3b00;
+  --badge-livree-fond: #d8f0d0;
+  --badge-livree-texte: #1e5a24;
+  --badge-refusee-fond: #fde2e2;
+  --badge-refusee-texte: #991b1b;
+  --ombre-carte: 0 2px 10px rgba(20, 83, 45, 0.08);
+  --ombre-survol: 0 10px 26px rgba(20, 83, 45, 0.16);
+  --couleur-supprimer: #b91c1c;
+  --couleur-modifier: #15803d;
+  --couleur-ajouter: #15803d;
 }
 
-/* ----- Mode sombre : fond vert très foncé, touches jaunes ----- */
+/* ----- Sombre : vert nuit, accents jaunes ----- */
 :root[data-theme='sombre'] {
   color-scheme: dark;
   --fond: #0b1a10;
+  --fond-connexion: #05100a;
   --fond-carte: #142a1b;
   --fond-side: #10231a;
   --bordure: #25442e;
@@ -40,147 +66,73 @@
   --texte-doux: #a9c7ab;
   --accent: #22c55e;
   --accent-texte: #0b1a10;
+  --accent-texte-lien: #86efac;
   --survol: #1c3a25;
   --actif: #3d3a12;
+  --or: #f5c542;
+  --orange: #ff9f43;
+  --orange-texte: #ffb86b;
+  --couleur-erreur: #fca5a5;
+  --presence: #4ade80;
+  --surbrillance: #facc15;
+  --carte-highlight: #facc15;
+  --carte-highlight-texte: #1f1600;
+  --badge-attente-fond: #4a3b0a;
+  --badge-attente-texte: #ffe08a;
+  --badge-cours-fond: #4d2a0f;
+  --badge-cours-texte: #ffc38a;
+  --badge-livree-fond: #1f4a25;
+  --badge-livree-texte: #c8f2c0;
+  --badge-refusee-fond: #4a1d1d;
+  --badge-refusee-texte: #fecaca;
+  --ombre-carte: 0 4px 18px rgba(0, 0, 0, 0.3);
+  --ombre-survol: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --couleur-supprimer: #fca5a5;
+  --couleur-modifier: #86efac;
+  --couleur-ajouter: #86efac;
 }
 
-/* ----- Barre supérieure : aucune bordure, titre vert ----- */
-.barre {
-  border: none;
-  box-shadow: none;
-}
-.barre-titre {
-  color: var(--vert-soam);
-}
-:root[data-theme='sombre'] .barre-titre {
-  color: var(--jaune-soam);
-}
-
-/* ----- Tiroir : aucune bordure, marque en jaune ----- */
-.tiroir {
-  border: none;
-  box-shadow: none;
-}
-.tiroir .marque {
-  color: var(--jaune-soam);
-}
-:root[data-theme='clair'] .tiroir .marque {
-  color: var(--vert-soam);
-}
-
-/* Élément actif : barre jaune à gauche */
-.nav-item.actif {
-  box-shadow: inset 4px 0 0 var(--jaune-soam);
-}
-
-/* Avatar */
-.avatar {
-  background: var(--vert-soam);
-  color: #ffffff;
-}
-:root[data-theme='sombre'] .avatar {
-  background: var(--vert-clair);
-  color: #0b1a10;
-}
-
-/* ----- Boutons principaux : vert, survol jaune ----- */
-.btn-primary,
-.bouton-principal {
-  background: var(--vert-soam);
-  color: #ffffff;
-  border: none;
-  transition: background 0.15s ease;
-}
-.btn-primary:hover,
-.bouton-principal:hover {
-  background: var(--jaune-soam);
-  color: #14291c;
-}
-:root[data-theme='sombre'] .btn-primary,
-:root[data-theme='sombre'] .bouton-principal {
-  background: var(--vert-clair);
-  color: #0b1a10;
-}
-:root[data-theme='sombre'] .btn-primary:hover,
-:root[data-theme='sombre'] .bouton-principal:hover {
-  background: var(--jaune-soam);
-  color: #14291c;
+/* ----- Savane : terracotta, sable, olive, brun ----- */
+:root[data-theme='savane'] {
+  color-scheme: light;
+  --fond: #f8ebda;
+  --fond-connexion: #f1d9bd;
+  --fond-carte: #fff8ef;
+  --fond-side: #f1d9bd;
+  --bordure: #e3c7a6;
+  --texte: #3a2415;
+  --texte-doux: #6f5540;
+  --accent: #b5502a;
+  --accent-texte: #fff8ef;
+  --accent-texte-lien: #9a3f1e;
+  --survol: #f3dfc6;
+  --actif: #efd3b0;
+  --or: #e0943a;
+  --orange: #d9742e;
+  --orange-texte: #8a4512;
+  --couleur-erreur: #b42318;
+  --presence: #5b6b2e;
+  --surbrillance: #e0943a;
+  --carte-highlight: #b5502a;
+  --carte-highlight-texte: #fff8ef;
+  --badge-attente-fond: #f6ddb0;
+  --badge-attente-texte: #7a4a10;
+  --badge-cours-fond: #f3cbb4;
+  --badge-cours-texte: #8a3316;
+  --badge-livree-fond: #dde3c4;
+  --badge-livree-texte: #3f4a1a;
+  --badge-refusee-fond: #f4c9c2;
+  --badge-refusee-texte: #8b1e17;
+  --ombre-carte: 0 1px 2px rgba(77, 50, 25, 0.06), 0 4px 14px rgba(77, 50, 25, 0.06);
+  --ombre-survol: 0 6px 20px rgba(77, 50, 25, 0.14);
+  --couleur-supprimer: #b42318;
+  --couleur-modifier: #5b6b2e;
+  --couleur-ajouter: #b5502a;
 }
 
-/* ----- Tableaux : en-tête vert clair, lignes survolées ----- */
-.table th {
-  background: var(--fond-side);
-  color: var(--vert-soam);
-}
-:root[data-theme='sombre'] .table th {
-  color: var(--jaune-soam);
-}
-.table tbody tr:hover {
-  background: var(--survol);
-}
-
-/* ----- Cartes d'indicateurs : liseré vert en haut ----- */
-.kpi-grid .card {
-  border-top: 3px solid var(--vert-soam);
-}
-.kpi-value {
-  color: var(--vert-soam);
-}
-:root[data-theme='sombre'] .kpi-value {
-  color: var(--jaune-soam);
-}
-
-/* ----- Badges de statut ----- */
-.badge.attente { background: #fef3c7; color: #854d0e; }
-.badge.cours { background: #dbeafe; color: #1e40af; }
-.badge.livree { background: #dcfce7; color: #166534; }
-.badge.refusee { background: #fee2e2; color: #991b1b; }
-:root[data-theme='sombre'] .badge.attente { background: #3d3a12; color: var(--jaune-soam); }
-:root[data-theme='sombre'] .badge.livree { background: #14532d; color: #bbf7d0; }
-
-/* ----- Graphiques : barres vertes, jaune en mode sombre ----- */
-svg rect[fill='#22c55e'] {
-  fill: var(--vert-soam);
-}
-:root[data-theme='sombre'] svg rect[fill='#22c55e'] {
-  fill: var(--jaune-soam);
-}
-
-/* ----- Connexion : dégradé vert et jaune ----- */
-.login-fond {
-  background: linear-gradient(135deg, var(--vert-fonce) 0%, var(--vert-soam) 55%, var(--jaune-soam) 130%);
-}
-.login-visuel {
-  background: linear-gradient(160deg, var(--vert-soam), var(--vert-fonce));
-}
-.login-visuel h2 {
-  color: var(--jaune-soam);
-}
-.login-form h1 {
-  color: var(--vert-soam);
-}
-:root[data-theme='sombre'] .login-form h1 {
-  color: var(--jaune-soam);
-}
-.champ input:focus {
-  border-color: var(--jaune-soam);
-  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.3);
-}
-
-/* ----- Pastilles de compteur : jaunes en mode sombre ----- */
-:root[data-theme='sombre'] .pastille {
-  color: #0b1a10;
-  background: var(--jaune-soam);
-}
-
-/* ----- Liens et sélection ----- */
-a {
-  color: var(--vert-soam);
-}
-:root[data-theme='sombre'] a {
-  color: var(--jaune-soam);
-}
-::selection {
-  background: var(--jaune-soam);
-  color: #14291c;
+/* Le texte et le fond de la page suivent toujours le thème */
+html,
+body {
+  color: var(--texte);
+  background: var(--fond);
 }

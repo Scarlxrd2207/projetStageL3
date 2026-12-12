@@ -20,13 +20,17 @@ export default function FormulaireProduit({ initial, libelleBouton, onSubmit, on
   const [bandeau, setBandeau] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
+  // Contrôle avant envoi : le serveur refait le même contrôle
   function controler(): { ok: boolean; valeurPrix: number } {
     const e: Erreurs = {};
-    const valeurPrix = Number(prix.trim().replace(',', '.'));
+    const brut = prix.trim().replace(',', '.');
+    const valeurPrix = Number(brut);
+
     if (nom.trim() === '') e.nom = 'Le nom du produit est obligatoire';
-    if (prix.trim() === '' || !Number.isFinite(valeurPrix) || valeurPrix < 0) {
+    if (brut === '' || !Number.isFinite(valeurPrix) || valeurPrix < 0) {
       e.prix = 'Saisissez un prix positif ou nul';
     }
+
     setErreurs(e);
     return { ok: Object.keys(e).length === 0, valeurPrix };
   }
@@ -34,8 +38,10 @@ export default function FormulaireProduit({ initial, libelleBouton, onSubmit, on
   async function handleSubmit(ev: FormEvent) {
     ev.preventDefault();
     setBandeau('');
+
     const { ok, valeurPrix } = controler();
     if (!ok) return;
+
     setEnvoi(true);
     const message = await onSubmit({ nomProduit: nom.trim(), prixUnitaire: valeurPrix });
     if (message) setBandeau(message);

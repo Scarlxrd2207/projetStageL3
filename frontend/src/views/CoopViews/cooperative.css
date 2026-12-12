@@ -1,0 +1,531 @@
+/* =====================================================================
+   cooperative.css : pages Coopératives, Présidents, Inscription.
+   Filtres, colonne Actions, boutons d'action, fenêtre de confirmation.
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+:root {
+  --filtre-hauteur: 42px;
+}
+
+/* ----- 1. Carte et grille des filtres ----- */
+
+.filtres-carte {
+  padding: 16px 20px;
+  margin-bottom: 20px;
+}
+
+.app-filtres {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+
+.filtre {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filtre-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--texte-doux);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Libellé invisible qui réserve la place (colonne du bouton) */
+.filtre-label-vide {
+  visibility: hidden;
+}
+
+/* ----- 2. Champs de filtre : même hauteur, même apparence ----- */
+
+.filtre-champ {
+  width: 100%;
+  height: var(--filtre-hauteur);
+  padding: 0 12px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.filtre .champ-recherche {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.filtre .champ-recherche-saisie input {
+  width: 100%;
+  height: var(--filtre-hauteur);
+  padding: 0 56px 0 12px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.filtre-champ:hover:not(:disabled),
+.filtre .champ-recherche-saisie input:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.filtre-champ:focus,
+.filtre .champ-recherche-saisie input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--actif);
+}
+
+.filtre-champ:focus-visible,
+.filtre .champ-recherche-saisie input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.filtre .champ-recherche.desactive .champ-recherche-saisie input {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ----- 3. Bouton Réinitialiser ----- */
+
+.filtre-bouton {
+  justify-content: center;
+  padding: 0 12px;
+  width: 100%;
+}
+
+.filtre-bouton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ----- 4. Actions du tableau (colonne Actions) ----- */
+
+.col-actions {
+  width: auto;
+  min-width: 150px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.actions-ligne {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Icône d'action : carré, fond doux, sans bordure */
+.action-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--survol);
+  color: var(--accent-texte-lien);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.action-icone:hover:not(:disabled) {
+  background: var(--actif);
+  color: var(--texte);
+}
+
+.action-icone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.action-icone:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Supprimer : neutre au repos, rouge au survol */
+.action-icone-danger {
+  background: transparent;
+  color: var(--texte-doux);
+}
+
+.action-icone-danger:hover:not(:disabled) {
+  background: var(--couleur-erreur);
+  color: var(--accent-texte);
+}
+
+.action-icone-danger:focus-visible {
+  outline-color: var(--couleur-erreur);
+}
+
+/* Lien texte dans la colonne Actions (ex. « Créer le compte du président ») */
+.action-libelle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--survol);
+  color: var(--accent-texte-lien);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.action-libelle:hover {
+  background: var(--actif);
+  color: var(--texte);
+}
+
+.action-libelle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Bouton d'action destructif (texte) */
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--couleur-erreur);
+  border-radius: var(--rayon-s);
+  background: none;
+  color: var(--couleur-erreur);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.btn-danger:hover {
+  background: var(--couleur-erreur);
+  color: var(--accent-texte);
+}
+
+.btn-danger:focus-visible {
+  outline: 2px solid var(--couleur-erreur);
+  outline-offset: 2px;
+}
+
+/* Bouton de réactivation (présidents) */
+.btn-reactiver {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--rayon-s);
+  background: none;
+  color: var(--accent-texte-lien);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.btn-reactiver:hover {
+  background: var(--accent);
+  color: var(--accent-texte);
+}
+
+.btn-reactiver:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ----- 5. Page Inscription d'une coopérative ----- */
+
+.inscription {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 760px;
+}
+
+.inscription-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--texte-doux);
+}
+
+.inscription-carte {
+  margin: 0;
+}
+
+.inscription-envoi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+.inscription-tourne {
+  animation: dash-tourne 0.9s linear infinite;
+}
+
+/* ----- 6. Pages Présidents ----- */
+
+.presidents-entete {
+  margin-bottom: 4px;
+}
+
+.presidents-intro {
+  margin: 0;
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+.presidents-form {
+  margin-bottom: 20px;
+}
+
+.presidents-personne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.presidents-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--actif);
+  color: var(--accent-texte-lien);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ----- 7. Fenêtre de confirmation ----- */
+
+.form-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--couleur-erreur);
+  color: var(--accent-texte);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.form-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.form-btn-danger:focus-visible {
+  outline: 2px solid var(--couleur-erreur);
+  outline-offset: 2px;
+}
+
+.modal-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+  animation: modal-apparition 0.18s ease;
+}
+
+.modal {
+  width: 100%;
+  max-width: 460px;
+  margin: 0;
+  box-shadow: var(--ombre-survol);
+}
+
+.modal-titre {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@keyframes modal-apparition {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ----- 8. Page Créer le compte du président ----- */
+
+.ajout-president {
+  max-width: 760px;
+  margin: 0;
+}
+
+.ajout-president-titre {
+  margin-top: 28px;
+}
+
+.ajout-president-saisie {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.ajout-president-saisie .form-input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.ajout-president-oeil {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.ajout-president-oeil:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.ajout-president-oeil:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ajout-president-bandeau {
+  margin: 18px 0 0;
+}
+
+/* ----- 9. Tablette et mobile ----- */
+
+@media (max-width: 1100px) {
+  .app-filtres {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .app-filtres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inscription,
+  .ajout-president {
+    max-width: none;
+  }
+
+  .presidents-personne {
+    min-width: 160px;
+  }
+}
+
+/* ----- 10. Animations ----- */
+
+@media (prefers-reduced-motion: reduce) {
+  .filtre-champ,
+  .filtre .champ-recherche-saisie input,
+  .action-icone,
+  .action-libelle,
+  .btn-danger,
+  .btn-reactiver,
+  .modal-fond,
+  .inscription-tourne {
+    transition: none;
+    animation: none;
+  }
+}
+/* =====================================================================
+   Couleurs des icônes d'action : chaque action a sa couleur, en permanence.
+   ===================================================================== */
+
+/* Modifier : vert du thème */
+.action-icone.action-modifier {
+  background: color-mix(in srgb, var(--couleur-modifier) 12%, transparent);
+  color: var(--couleur-modifier);
+}
+
+/* Supprimer : rouge en permanence */
+.action-icone.action-icone-danger {
+  background: color-mix(in srgb, var(--couleur-supprimer) 12%, transparent);
+  color: var(--couleur-supprimer);
+}
+
+.action-icone.action-icone-danger:hover:not(:disabled) {
+  background: var(--couleur-supprimer);
+  color: var(--accent-texte);
+}
+
+/* Ajouter (président, action texte) : vert */
+.action-libelle.action-ajouter {
+  background: color-mix(in srgb, var(--couleur-ajouter) 12%, transparent);
+  color: var(--couleur-ajouter);
+}
+
+.action-libelle.action-ajouter:hover {
+  background: var(--couleur-ajouter);
+  color: var(--accent-texte);
+}
+
+/* Texte d'erreur et d'avertissement, toujours coloré */
+.message-erreur,
+.form-erreur-champ,
+.form-bandeau-erreur {
+  color: var(--couleur-erreur);
+}
+
+.comparatif-du,
+.stats-rouge {
+  color: var(--couleur-erreur);
+}

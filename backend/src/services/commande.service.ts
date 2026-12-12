@@ -7,11 +7,14 @@ import {
   quantitesRestantes,
   accepterCommandeTx,
   refuserCommandeTx,
+  annulerCommandeTx,
   modifierStatutPaiement,
+  confirmerPaiementRecu,
   type LigneConfirmee,
 } from '../repositories/commande.repository';
 import { exigerPresident, exigerResponsable } from '../utils/acces';
 import { notifierCommande } from '../realtime';
+import { envoyerFacture } from './facture.service';
 
 export type Resultat<T = unknown> =
   | { ok: true; status: number; data: T }
@@ -24,6 +27,7 @@ type CommandeMini = {
   idUser: string;
   statutCommande: string;
   statutPaiement: string;
+  dateConfirmationPaiement: string | null;
 };
 
 export async function lister(filtres: { idCoop?: string; idUser?: string }) {
@@ -54,15 +58,18 @@ export async function creer(idCoop: string, idUser: string, lignes: LigneSaisie[
     return { ok: false, status: 400, message: 'Ajoutez au moins une récolte à la commande' };
   }
 
-  const ids = lignes.map((l) => l.idRecolte);
-  if (new Set(ids).size !== ids.length) {
-    return { ok: false, status: 400, message: "Une récolte ne peut être ajoutée qu'une seule fois" };
-  }
-
   for (const l of lignes) {
+    if (!l || typeof l.idRecolte !== 'string') {
+      return { ok: false, status: 400, message: 'Ligne de commande incorrecte' };
+    }
     if (typeof l.quantiteDemandee !== 'number' || !(l.quantiteDemandee > 0)) {
       return { ok: false, status: 400, message: 'Chaque quantité doit être supérieure à 0' };
     }
+  }
+
+  const ids = lignes.map((l) => l.idRecolte);
+  if (new Set(ids).size !== ids.length) {
+    return { ok: false, status: 400, message: "Une récolte ne peut être ajoutée qu'une seule fois" };
   }
 
   const restantes = await quantitesRestantes(ids);
@@ -92,8 +99,8 @@ function lireLignes(brut: unknown): { lignes?: LigneConfirmee[]; erreur?: string
     return { erreur: 'Aucune ligne à confirmer' };
   }
   const lignes: LigneConfirmee[] = [];
-  for (const l of brut as Array<Record<string, unknown>>) {
-    if (typeof l.idLigneCommande !== 'string' || typeof l.quantiteConfirmee !== 'number') {
+  for (const l of brut as Array<Record<string, unknown> | null>) {
+    if (!l || typeof l.idLigneCommande !== 'string' || typeof l.quantiteConfirmee !== 'number') {
       return { erreur: 'Données de confirmation incorrectes' };
     }
     lignes.push({ idLigneCommande: l.idLigneCommande, quantiteConfirmee: l.quantiteConfirmee });
@@ -138,7 +145,25 @@ export async function refuser(idCommande: string, idUser: string): Promise<Resul
   return { ok: true, status: 200, data: { idCommande } };
 }
 
-// Statut de paiement : responsable SOAM uniquement, commande non refusée
+// Annulation : responsable qui a créé la commande, et seulement si elle est en attente
+export async function annuler(idCommande: string, idUser: string): Promise<Resultat> {
+  const a = await exigerResponsable(idUser);
+  if (!a.ok) return a;
+
+  const cmd = (await trouverCommande(idCommande)) as CommandeMini | null;
+  if (!cmd) return { ok: false, status: 404, message: 'Commande introuvable' };
+  if (cmd.idUser !== idUser) {
+    return { ok: false, status: 403, message: 'Vous ne pouvez annuler que vos propres commandes' };
+  }
+
+  const t = await annulerCommandeTx(idCommande);
+  if (!t.ok) return { ok: false, status: t.status, message: t.message };
+
+  notifierCommande(cmd.idCoop, { type: 'commande', idCoop: cmd.idCoop, idCommande });
+  return { ok: true, status: 200, data: { idCommande } };
+}
+
+// Statut de paiement : responsable SOAM, commande acceptée et réception non confirmée
 export async function changerPaiement(idCommande: string, idUser: string, statut: unknown): Promise<Resultat> {
   const a = await exigerResponsable(idUser);
   if (!a.ok) return a;
@@ -149,11 +174,46 @@ export async function changerPaiement(idCommande: string, idUser: string, statut
 
   const cmd = (await trouverCommande(idCommande)) as CommandeMini | null;
   if (!cmd) return { ok: false, status: 404, message: 'Commande introuvable' };
-  if (cmd.statutCommande === 'REFUSEE') {
-    return { ok: false, status: 409, message: 'Une commande refusée ne peut pas être payée' };
+
+  if (!(await modifierStatutPaiement(idCommande, statut))) {
+    return {
+      ok: false,
+      status: 409,
+      message: 'Paiement non modifiable : commande non acceptée ou réception déjà confirmée',
+    };
   }
 
-  await modifierStatutPaiement(idCommande, statut);
   notifierCommande(cmd.idCoop, { type: 'paiement', idCoop: cmd.idCoop, idCommande });
   return { ok: true, status: 200, data: { idCommande, statutPaiement: statut } };
+}
+
+// Réception du paiement : président de la coopérative de la commande uniquement.
+// La confirmation n'est possible qu'une fois (contrôle dans le repository),
+// donc la facture ne part qu'une fois, automatiquement.
+export async function confirmerReception(idCommande: string, idUser: string): Promise<Resultat> {
+  const pres = await exigerPresident(idUser);
+  if (!pres.ok) return pres;
+
+  const cmd = (await trouverCommande(idCommande)) as CommandeMini | null;
+  if (!cmd || cmd.idCoop !== pres.idCoop) {
+    return { ok: false, status: 404, message: 'Commande introuvable' };
+  }
+
+  if (!(await confirmerPaiementRecu(idCommande, pres.idCoop))) {
+    return { ok: false, status: 409, message: 'Aucun paiement à confirmer pour cette commande' };
+  }
+
+  notifierCommande(pres.idCoop, { type: 'paiement', idCoop: pres.idCoop, idCommande });
+
+  // Envoi de la facture : un échec ne doit pas annuler la confirmation
+  try {
+    const envoi = await envoyerFacture(idCommande, idUser);
+    if (!envoi.ok) {
+      console.error(`Facture de la commande ${idCommande} non envoyée : ${envoi.message}`);
+    }
+  } catch (err) {
+    console.error(`Facture de la commande ${idCommande} non envoyée :`, err);
+  }
+
+  return { ok: true, status: 200, data: { idCommande } };
 }

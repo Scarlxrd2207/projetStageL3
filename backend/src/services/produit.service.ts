@@ -1,101 +1,88 @@
 import { exigerUtilisateur, exigerResponsable } from '../utils/acces';
-import {
-  listerProduits,
-  trouverProduit,
-  creerProduit,
-  modifierProduit,
-  supprimerProduit,
-  type DonneesProduit,
-} from '../repositories/produit.repository';
+import * as repo from '../repositories/produit.repository';
 
 export type Resultat<T = unknown> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number; message: string };
 
-// Contrôle commun : nom obligatoire, prix numérique positif ou nul.
-// La valeur peut arriver en nombre ou en texte (virgule acceptée).
-function valider(d: { nomProduit?: unknown; prixUnitaire?: unknown }): {
-  donnees?: DonneesProduit;
-  erreur?: string;
-} {
-  const nom = typeof d.nomProduit === 'string' ? d.nomProduit.trim() : '';
+const PRIX_MAX = 1000000000;
+
+// Lit le nom et le prix, avec contrôle. Accepte une virgule comme séparateur décimal.
+function lireDonnees(d: Record<string, unknown>): { nom?: string; prix?: number; erreur?: string } {
+  const nom = typeof d.nomProduit === 'string' ? d.nomProduit.trim().toUpperCase() : '';
   if (nom === '') return { erreur: 'Le nom du produit est obligatoire' };
+  if (nom.length > 100) return { erreur: 'Le nom ne doit pas dépasser 100 caractères' };
 
-  if (d.prixUnitaire === undefined || d.prixUnitaire === null) {
-    return { erreur: 'Le prix unitaire est obligatoire' };
-  }
+  const brut = String(d.prixUnitaire ?? '').trim().replace(',', '.');
+  const prix = Number(brut);
+  if (brut === '' || !Number.isFinite(prix)) return { erreur: 'Le prix doit être un nombre' };
+  if (prix < 0) return { erreur: 'Le prix ne peut pas être négatif' };
+  if (prix > PRIX_MAX) return { erreur: 'Prix trop élevé' };
 
-  const texteBrut = String(d.prixUnitaire).trim().replace(',', '.');
-  if (texteBrut === '') return { erreur: 'Le prix unitaire est obligatoire' };
-
-  const prix = Number(texteBrut);
-  if (!Number.isFinite(prix) || prix < 0) {
-    return { erreur: 'Le prix unitaire doit être un nombre positif ou nul' };
-  }
-
-  return { donnees: { nomProduit: nom, prixUnitaire: prix } };
+  return { nom, prix: Math.round(prix * 100) / 100 };
 }
 
-// Lecture : tout utilisateur connecté (le président voit les prix pour la facturation)
 export async function lister(idUser: string): Promise<Resultat> {
-  const a = await exigerUtilisateur(idUser);
-  if (!a.ok) return a;
-  return { ok: true, status: 200, data: await listerProduits() };
+  const s = await exigerUtilisateur(idUser);
+  if (!s.ok) return s;
+  return { ok: true, status: 200, data: await repo.listerProduits() };
 }
 
 export async function trouver(idUser: string, idProduit: string): Promise<Resultat> {
-  const a = await exigerUtilisateur(idUser);
-  if (!a.ok) return a;
-
-  const produit = await trouverProduit(idProduit);
-  if (!produit) return { ok: false, status: 404, message: 'Produit introuvable' };
-  return { ok: true, status: 200, data: produit };
+  const s = await exigerUtilisateur(idUser);
+  if (!s.ok) return s;
+  const p = await repo.trouverProduit(idProduit);
+  if (!p) return { ok: false, status: 404, message: 'Produit introuvable' };
+  return { ok: true, status: 200, data: p };
 }
 
-// Écriture : responsable SOAM uniquement
 export async function ajouter(idUser: string, d: Record<string, unknown>): Promise<Resultat> {
   const a = await exigerResponsable(idUser);
   if (!a.ok) return a;
 
-  const v = valider(d);
-  if (!v.donnees) return { ok: false, status: 400, message: v.erreur ?? 'Données invalides' };
+  const v = lireDonnees(d);
+  if (v.erreur || v.nom === undefined || v.prix === undefined) {
+    return { ok: false, status: 400, message: v.erreur ?? 'Données invalides' };
+  }
 
-  const produit = await creerProduit(v.donnees);
-  return { ok: true, status: 201, data: produit };
+  if (await repo.existeNomProduit(v.nom)) {
+    return { ok: false, status: 409, message: `Le produit « ${v.nom} » existe déjà` };
+  }
+
+  const p = await repo.creerProduit(v.nom, v.prix);
+  return { ok: true, status: 201, data: p };
 }
 
-export async function modifier(
-  idUser: string,
-  idProduit: string,
-  d: Record<string, unknown>
-): Promise<Resultat> {
+export async function modifier(idUser: string, idProduit: string, d: Record<string, unknown>): Promise<Resultat> {
   const a = await exigerResponsable(idUser);
   if (!a.ok) return a;
 
-  const v = valider(d);
-  if (!v.donnees) return { ok: false, status: 400, message: v.erreur ?? 'Données invalides' };
+  const v = lireDonnees(d);
+  if (v.erreur || v.nom === undefined || v.prix === undefined) {
+    return { ok: false, status: 400, message: v.erreur ?? 'Données invalides' };
+  }
 
-  const produit = await modifierProduit(idProduit, v.donnees);
-  if (!produit) return { ok: false, status: 404, message: 'Produit introuvable' };
-  return { ok: true, status: 200, data: produit };
+  if (await repo.existeNomProduit(v.nom, idProduit)) {
+    return { ok: false, status: 409, message: `Le produit « ${v.nom} » existe déjà` };
+  }
+
+  const p = await repo.modifierProduit(idProduit, v.nom, v.prix);
+  if (!p) return { ok: false, status: 404, message: 'Produit introuvable' };
+  return { ok: true, status: 200, data: p };
 }
 
-export async function supprimer(idUser: string, idProduit: string): Promise<Resultat> {
+export async function supprimer(idUser: string, idProduit: string): Promise<Resultat<null>> {
   const a = await exigerResponsable(idUser);
   if (!a.ok) return a;
 
   try {
-    const supprime = await supprimerProduit(idProduit);
-    if (!supprime) return { ok: false, status: 404, message: 'Produit introuvable' };
+    const ok = await repo.supprimerProduit(idProduit);
+    if (!ok) return { ok: false, status: 404, message: 'Produit introuvable' };
     return { ok: true, status: 204, data: null };
   } catch (err: any) {
-    // 23503 : le produit est utilisé dans une récolte ou dans le stock
+    // Le produit est utilisé par des récoltes ou des stocks
     if (err.code === '23503') {
-      return {
-        ok: false,
-        status: 409,
-        message: 'Suppression impossible : ce produit est utilisé dans des récoltes ou du stock',
-      };
+      return { ok: false, status: 409, message: 'Ce produit est utilisé (récoltes ou stock) et ne peut pas être supprimé' };
     }
     throw err;
   }

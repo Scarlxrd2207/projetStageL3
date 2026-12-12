@@ -1,7 +1,6 @@
 import { api } from './api';
 import { lireSession } from '../utils/session';
 
-// Prix en Ariary par kilogramme
 export type Produit = {
   idProduit: string;
   nomProduit: string;
@@ -32,7 +31,6 @@ export async function creerProduit(d: DonneesProduit): Promise<Produit> {
   return data;
 }
 
-// Le nom ET le prix sont envoyés ensemble : le backend exige les deux
 export async function modifierProduit(idProduit: string, d: DonneesProduit): Promise<Produit> {
   const { data } = await api.put<Produit>(`/produits/${idProduit}`, { ...d, idUser: idUser() });
   return data;

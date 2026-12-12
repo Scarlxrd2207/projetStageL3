@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowRightLeft, ShoppingCart, Warehouse, X } from 'lucide-react';
-import Sidebar from '../../components/Sidebar';
-import BarreRecherche from '../../components/BarreRecherche';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowRightLeft, Eye, Inbox, RotateCcw, ShoppingCart, Warehouse, X } from 'lucide-react';
+import AppLayout from '../../components/AppLayout';
+import Alerte from '../../components/Alerte';
 import { getStockCooperatives, getStockSoam } from '../../services/stock.service';
 import type { StockCooperative, StockSoam } from '../../services/stock.service';
 import { getCooperativesFiltrees } from '../../services/cooperative.service';
@@ -16,14 +16,20 @@ import { contient } from '../../utils/filtres';
 import { useMaj } from '../../hooks/useTempsReel';
 import { SEUIL_STOCK_BAS_KG, stockBas } from '../../utils/stock';
 import '../../styles/dashboard.css';
+import '../CoopViews/cooperative.css';
+import './stock.css';
 
-function kg(n: number): string {
+const DUREE_MESSAGE_MS = 5000;
+
+// 1500 devient "1 500 kg"
+function formaterKg(n: number): string {
   return `${Number(n).toLocaleString('fr-FR')} kg`;
 }
 
 export default function StockCooperatives() {
   const navigate = useNavigate();
-  const estPresident = lireSession()?.role === 'PRESIDENT';
+  const session = lireSession();
+  const estPresident = session?.role === 'PRESIDENT';
 
   const [soam, setSoam] = useState<StockSoam[]>([]);
   const [coops, setCoops] = useState<StockCooperative[]>([]);
@@ -32,28 +38,35 @@ export default function StockCooperatives() {
   const [filtreCoop, setFiltreCoop] = useState('');
   const [filtreProduit, setFiltreProduit] = useState('');
   const [texte, setTexte] = useState('');
+  const [chargement, setChargement] = useState(true);
+  const [erreur, setErreur] = useState('');
+  const [message, setMessage] = useState('');
 
   // Sortie pour transformation
   const [aTransformer, setATransformer] = useState<StockSoam | null>(null);
   const [quantite, setQuantite] = useState('');
   const [motif, setMotif] = useState('');
+  const [erreurForm, setErreurForm] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const [erreur, setErreur] = useState('');
-  const [message, setMessage] = useState('');
 
+  // Un président ne voit que le stock de sa coopérative : pas de filtre serveur
   const idCoopFiltre = estPresident ? undefined : filtreCoop || undefined;
 
   const chargerSoam = useCallback(() => {
     if (estPresident) return;
     getStockSoam()
       .then(setSoam)
-      .catch(() => setErreur('Impossible de charger le stock central'));
+      .catch(() => setErreur('Le stock central n’a pas pu être chargé. Réessayez.'));
   }, [estPresident]);
 
   const chargerCoops = useCallback(() => {
     getStockCooperatives(idCoopFiltre)
-      .then(setCoops)
-      .catch(() => setErreur('Impossible de charger le stock des coopératives'));
+      .then((liste) => {
+        setCoops(liste);
+        setErreur('');
+      })
+      .catch(() => setErreur('Le stock des coopératives n’a pas pu être chargé. Réessayez.'))
+      .finally(() => setChargement(false));
   }, [idCoopFiltre]);
 
   useEffect(() => {
@@ -64,31 +77,50 @@ export default function StockCooperatives() {
     chargerCoops();
   }, [chargerCoops]);
 
-  // Liste des produits pour le filtre (présidents et responsable)
   useEffect(() => {
-    getProduits().then(setProduits).catch(() => setProduits([]));
-  }, []);
-
-  useEffect(() => {
+    getProduits().then(setProduits).catch(() => {});
     if (!estPresident) {
       getCooperativesFiltrees({}).then(setCooperatives).catch(() => {});
     }
   }, [estPresident]);
 
-  // Stock rafraîchi dès qu'une commande ou une transformation change
+  // Le stock est rafraîchi dès qu'une commande ou une transformation change
   const surMaj = useCallback(() => {
     chargerSoam();
     chargerCoops();
   }, [chargerSoam, chargerCoops]);
   useMaj(surMaj);
 
+  // Le message de confirmation disparaît après un délai
   useEffect(() => {
     if (!message) return;
-    const t = setTimeout(() => setMessage(''), 4000);
+    const t = setTimeout(() => setMessage(''), DUREE_MESSAGE_MS);
     return () => clearTimeout(t);
   }, [message]);
 
-  const soamBas = soam.filter((s) => stockBas(s.quantiteStock));
+  function fermerTransformation() {
+    setATransformer(null);
+    setQuantite('');
+    setMotif('');
+    setErreurForm('');
+  }
+
+  // Échap ferme le formulaire de transformation
+  useEffect(() => {
+    if (!aTransformer) return;
+    function touche(e: globalThis.KeyboardEvent) {
+      if (e.key === 'Escape') fermerTransformation();
+    }
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [aTransformer]);
+
+  const soamBas = useMemo(() => soam.filter((s) => stockBas(s.quantiteStock)), [soam]);
+
+  const soamTotal = useMemo(
+    () => soam.reduce((somme, s) => somme + Number(s.quantiteStock), 0),
+    [soam]
+  );
 
   // Filtre produit et recherche texte appliqués ensemble
   const coopsAffichees = useMemo(
@@ -101,293 +133,391 @@ export default function StockCooperatives() {
     [coops, filtreProduit, texte]
   );
 
-  // Total du stock visible, pour lire la consultation d'un coup d'œil
   const totalVisible = useMemo(
-    () => coopsAffichees.reduce((somme, c) => somme + c.quantiteRestante, 0),
+    () => coopsAffichees.reduce((somme, c) => somme + Number(c.quantiteRestante), 0),
     [coopsAffichees]
   );
 
+  const filtresActifs = filtreCoop !== '' || filtreProduit !== '' || texte !== '';
+
+  function reinitialiser() {
+    setFiltreCoop('');
+    setFiltreProduit('');
+    setTexte('');
+  }
+
   function commander(l: StockCooperative) {
-    navigate(`/commandes/ajouter?idCoop=${encodeURIComponent(l.idCoop)}&idProduit=${encodeURIComponent(l.idProduit)}`);
+    navigate(
+      `/commandes/ajouter?idCoop=${encodeURIComponent(l.idCoop)}&idProduit=${encodeURIComponent(l.idProduit)}`
+    );
   }
 
   function ouvrirTransformation(s: StockSoam) {
-    setErreur('');
     setMessage('');
+    setErreur('');
+    setErreurForm('');
     setATransformer(s);
     setQuantite('');
     setMotif('');
-  }
-
-  function fermerTransformation() {
-    setATransformer(null);
-    setQuantite('');
-    setMotif('');
-    setErreur('');
   }
 
   async function valider(e: FormEvent) {
     e.preventDefault();
     if (!aTransformer) return;
 
-    const q = Number(quantite.replace(',', '.'));
-    if (!Number.isFinite(q) || q <= 0) {
-      setErreur('La quantité doit être supérieure à 0');
+    const saisie = quantite.trim();
+    const q = Number(saisie.replace(',', '.'));
+    if (saisie === '' || !Number.isFinite(q) || q <= 0) {
+      setErreurForm('La quantité doit être un nombre supérieur à zéro.');
+      document.getElementById('transf-quantite')?.focus();
       return;
     }
-    if (q > aTransformer.quantiteStock) {
-      setErreur(`Stock insuffisant : ${kg(aTransformer.quantiteStock)} disponibles`);
+    if (q > Number(aTransformer.quantiteStock)) {
+      setErreurForm(`Stock insuffisant : ${formaterKg(aTransformer.quantiteStock)} disponibles.`);
+      document.getElementById('transf-quantite')?.focus();
       return;
     }
 
     setEnvoi(true);
-    setErreur('');
+    setErreurForm('');
     try {
       const r = await transformerStock(aTransformer.idProduit, q, motif.trim() || 'Transformation');
-      setMessage(`Transformation enregistrée. Stock restant : ${kg(r.restant)}`);
       fermerTransformation();
+      setMessage(`La sortie a été enregistrée. Stock restant : ${formaterKg(r.restant)}.`);
       chargerSoam();
       chargerCoops();
     } catch (err: any) {
-      setErreur(err?.response?.data?.message ?? 'Transformation impossible');
+      setErreurForm(err?.response?.data?.message ?? 'La transformation n’a pas pu être enregistrée.');
     } finally {
       setEnvoi(false);
     }
   }
 
-  const champ = {
-    padding: 8,
-    borderRadius: 8,
-    border: '1px solid var(--bordure)',
-    background: 'var(--fond-side)',
-    color: 'var(--texte)',
-  };
-
-  const boutonLien = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: 6,
-    padding: '6px 10px',
-    borderRadius: 8,
-    border: '1px solid var(--bordure)',
-    background: 'none',
-    color: 'var(--texte)',
-    cursor: 'pointer',
-    fontSize: 13,
-  };
-
-  const libelle = { display: 'flex', flexDirection: 'column' as const, gap: 4, fontSize: 12, color: 'var(--texte-doux)' };
-
   return (
-    <div className="dash">
-      <Sidebar />
-      <main className="dash-main">
-        <header className="dash-header">
-          <h1>{estPresident ? 'Stock de ma coopérative' : 'Stock'}</h1>
-        </header>
+    <AppLayout
+      titre={estPresident ? 'Stock de ma coopérative' : 'Stock'}
+      recherche={{
+        valeur: texte,
+        onChange: setTexte,
+        placeholder: 'Rechercher un produit ou une coopérative',
+      }}
+    >
+      {message && <Alerte type="succes">{message}</Alerte>}
+      {erreur && <Alerte type="erreur">{erreur}</Alerte>}
 
-        {message && (
-          <section className="card">
-            <p style={{ color: 'var(--accent)' }}>{message}</p>
-          </section>
-        )}
+      {!estPresident && soamBas.length > 0 && (
+        <Alerte
+          type="avertissement"
+          titre={`${soamBas.length} produit${soamBas.length > 1 ? 's' : ''} à stock bas`}
+        >
+          Seuil : {SEUIL_STOCK_BAS_KG} kg ou moins.{' '}
+          {soamBas.map((s) => `${s.nomProduit} (${formaterKg(s.quantiteStock)})`).join(', ')}.
+        </Alerte>
+      )}
 
-        {erreur && !aTransformer && (
-          <section className="card">
-            <p style={{ color: '#ef4444' }}>{erreur}</p>
-          </section>
-        )}
-
-        {!estPresident && soamBas.length > 0 && (
-          <section className="card" style={{ display: 'flex', gap: 10, alignItems: 'center', color: '#b45309' }}>
-            <AlertTriangle size={18} />
-            <span>
-              {soamBas.length} produit(s) au stock central à {SEUIL_STOCK_BAS_KG} kg ou moins :{' '}
-              {soamBas.map((s) => `${s.nomProduit} (${kg(s.quantiteStock)})`).join(', ')}
-            </span>
-          </section>
-        )}
-
+      {/* Chiffres clés */}
+      <section className="app-stats" aria-label="Chiffres clés du stock">
         {!estPresident && (
-          <section className="card">
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Warehouse size={18} /> Stock central SOAM
-            </h3>
+          <>
+            <div className="app-stat">
+              <span className="app-stat-valeur app-stat-total">{formaterKg(soamTotal)}</span>
+              <span className="app-stat-libelle">Stock central</span>
+            </div>
+            <div className="app-stat">
+              <span className="app-stat-valeur app-stat-attente">{soamBas.length}</span>
+              <span className="app-stat-libelle">Produits à stock bas</span>
+            </div>
+          </>
+        )}
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-inscrites">{formaterKg(totalVisible)}</span>
+          <span className="app-stat-libelle">{estPresident ? 'Disponible' : 'Stock des coopératives'}</span>
+        </div>
+        <div className="app-stat">
+          <span className="app-stat-valeur app-stat-membres">{coopsAffichees.length}</span>
+          <span className="app-stat-libelle">Lignes affichées</span>
+        </div>
+      </section>
 
-            {soam.length === 0 && <p>Aucun stock enregistré au niveau SOAM.</p>}
-
+      {/* Stock central : responsable uniquement */}
+      {!estPresident && (
+        <section className="card" aria-labelledby="titre-stock-central">
+          <div className="carte-entete">
+            <h2 id="titre-stock-central" className="carte-titre">Stock central SOAM</h2>
             {soam.length > 0 && (
+              <span className="dash-compteur">
+                {soam.length} produit{soam.length > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+
+          {soam.length === 0 && !erreur && (
+            <div className="dash-vide">
+              <Warehouse size={32} aria-hidden="true" />
+              <p>Aucun stock enregistré au niveau SOAM pour le moment.</p>
+            </div>
+          )}
+
+          {soam.length > 0 && (
+            <div className="table-wrap">
               <table className="table">
+                <caption className="sr-only">Stock central par produit, avec les actions</caption>
                 <thead>
                   <tr>
-                    <th>Produit</th>
-                    <th>Quantité</th>
-                    <th>État</th>
-                    <th>Actions</th>
+                    <th scope="col">Produit</th>
+                    <th scope="col" className="col-num">Quantité</th>
+                    <th scope="col">État</th>
+                    <th scope="col" className="col-actions">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {soam.map((s) => (
-                    <tr key={s.idProduit}>
-                      <td>{s.nomProduit}</td>
-                      <td>{kg(s.quantiteStock)}</td>
-                      <td>
-                        {stockBas(s.quantiteStock) ? (
-                          <span className="badge refusee">Stock bas</span>
-                        ) : (
-                          <span className="badge livree">Disponible</span>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          style={boutonLien}
-                          disabled={s.quantiteStock <= 0}
-                          onClick={() => ouvrirTransformation(s)}
-                        >
-                          <ArrowRightLeft size={14} /> Transformer
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {soam.map((s) => {
+                    const bas = stockBas(s.quantiteStock);
+                    const vide = Number(s.quantiteStock) <= 0;
+                    return (
+                      <tr key={s.idProduit}>
+                        <td className="col-fort">{s.nomProduit}</td>
+                        <td className="col-num">{formaterKg(s.quantiteStock)}</td>
+                        <td>
+                          <span className={`badge ${bas ? 'refusee' : 'livree'}`}>
+                            {bas ? 'Stock bas' : 'Disponible'}
+                          </span>
+                        </td>
+                        <td className="col-actions">
+                          <div className="actions-ligne">
+                            <button
+                              type="button"
+                              className="btn-transformer"
+                              disabled={vide}
+                              onClick={() => ouvrirTransformation(s)}
+                              aria-label={`Transformer ${s.nomProduit}`}
+                            >
+                              <ArrowRightLeft size={14} aria-hidden="true" />
+                              <span>Transformer</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
-            )}
+            </div>
+          )}
 
-            {aTransformer && (
-              <form
-                onSubmit={valider}
-                noValidate
-                style={{ marginTop: 20, padding: 16, borderRadius: 12, border: '1px solid var(--bordure)', background: 'var(--fond-side)' }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <h3 style={{ margin: 0 }}>
-                    Transformer : {aTransformer.nomProduit}
-                    <span style={{ fontWeight: 400, color: 'var(--texte-doux)', fontSize: 14 }}>
-                      {' '}· disponible : {kg(aTransformer.quantiteStock)}
-                    </span>
-                  </h3>
-                  <button type="button" onClick={fermerTransformation} style={boutonLien} aria-label="Fermer">
-                    <X size={14} />
-                  </button>
+          {aTransformer && (
+            <form
+              className="stock-transformation"
+              onSubmit={valider}
+              noValidate
+              aria-labelledby="titre-transformation"
+            >
+              <div className="stock-transformation-entete">
+                <h3 id="titre-transformation" className="carte-titre">
+                  Sortie pour transformation : {aTransformer.nomProduit}
+                </h3>
+                <button
+                  type="button"
+                  className="btn-lien"
+                  onClick={fermerTransformation}
+                  aria-label="Fermer le formulaire de transformation"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="stock-transformation-info">
+                Disponible : <strong>{formaterKg(aTransformer.quantiteStock)}</strong>
+              </p>
+
+              <div className="app-filtres stock-transformation-champs">
+                <div className="filtre">
+                  <label htmlFor="transf-quantite" className="filtre-label">
+                    Quantité à transformer (kg) <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="transf-quantite"
+                    type="text"
+                    inputMode="decimal"
+                    className="filtre-champ"
+                    placeholder="Ex. 50"
+                    value={quantite}
+                    onChange={(e) => {
+                      setQuantite(e.target.value);
+                      setErreurForm('');
+                    }}
+                    aria-invalid={Boolean(erreurForm)}
+                    aria-describedby={erreurForm ? 'transf-erreur' : undefined}
+                    autoFocus
+                  />
                 </div>
 
-                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                  <label style={libelle}>
-                    Quantité à transformer (kg)
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      max={aTransformer.quantiteStock}
-                      value={quantite}
-                      onChange={(e) => setQuantite(e.target.value)}
-                      style={{ ...champ, width: 180 }}
-                      autoFocus
-                    />
-                  </label>
+                <div className="filtre">
+                  <label htmlFor="transf-motif" className="filtre-label">Motif (facultatif)</label>
+                  <input
+                    id="transf-motif"
+                    className="filtre-champ"
+                    placeholder="Ex. transformation en farine"
+                    value={motif}
+                    maxLength={200}
+                    onChange={(e) => setMotif(e.target.value)}
+                  />
+                </div>
 
-                  <label style={{ ...libelle, flex: 1, minWidth: 220 }}>
-                    Motif (facultatif)
-                    <input
-                      value={motif}
-                      onChange={(e) => setMotif(e.target.value)}
-                      placeholder="Ex. transformation en farine"
-                      maxLength={200}
-                      style={champ}
-                    />
-                  </label>
-
-                  <button type="submit" className="btn-primary" disabled={envoi}>
+                <div className="filtre">
+                  <span className="filtre-label filtre-label-vide" aria-hidden="true">Action</span>
+                  <button type="submit" className="btn-primary stock-bouton-pleine" disabled={envoi}>
                     {envoi ? 'Enregistrement…' : 'Enregistrer la sortie'}
                   </button>
                 </div>
+              </div>
 
-                {erreur && <p style={{ color: '#ef4444', marginTop: 12 }}>{erreur}</p>}
-              </form>
-            )}
-          </section>
-        )}
+              {erreurForm && (
+                <p id="transf-erreur" className="message-erreur" role="alert">
+                  {erreurForm}
+                </p>
+              )}
+            </form>
+          )}
+        </section>
+      )}
 
-        <section className="card">
-          <h3>{estPresident ? 'Stock disponible par produit' : 'Stock des coopératives'}</h3>
+      {/* Stock disponible par produit */}
+      <section className="card" aria-labelledby="titre-stock-coop">
+        <div className="carte-entete">
+          <h2 id="titre-stock-coop" className="carte-titre">
+            {estPresident ? 'Stock disponible par produit' : 'Stock des coopératives'}
+          </h2>
+        </div>
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
-            {!estPresident && (
-              <label style={libelle}>
-                Coopérative
-                <select value={filtreCoop} onChange={(e) => setFiltreCoop(e.target.value)} style={{ ...champ, minWidth: 220 }}>
-                  <option value="">Toutes les coopératives</option>
-                  {cooperatives.map((c) => (
-                    <option key={c.idCoop} value={c.idCoop}>{c.nomCoop}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            <label style={libelle}>
-              Produit
-              <select value={filtreProduit} onChange={(e) => setFiltreProduit(e.target.value)} style={{ ...champ, minWidth: 220 }}>
-                <option value="">Tous les produits</option>
-                {produits.map((p) => (
-                  <option key={p.idProduit} value={p.idProduit}>{p.nomProduit}</option>
+        <div className="app-filtres stock-filtres">
+          {!estPresident && (
+            <div className="filtre">
+              <label htmlFor="filtre-stock-coop" className="filtre-label">Coopérative</label>
+              <select
+                id="filtre-stock-coop"
+                className="filtre-champ"
+                value={filtreCoop}
+                onChange={(e) => setFiltreCoop(e.target.value)}
+              >
+                <option value="">Toutes les coopératives</option>
+                {cooperatives.map((c) => (
+                  <option key={c.idCoop} value={c.idCoop}>
+                    {c.nomCoop}
+                  </option>
                 ))}
               </select>
-            </label>
-
-            <div style={{ flex: 1, minWidth: 240 }}>
-              <BarreRecherche texte={texte} onTexte={setTexte} placeholder="Rechercher un produit ou une coopérative…" />
             </div>
-          </div>
-
-          {coopsAffichees.length > 0 && (
-            <p style={{ color: 'var(--texte-doux)', fontSize: 13, marginTop: 0 }}>
-              {coopsAffichees.length} ligne(s) · total visible : <strong style={{ color: 'var(--texte)' }}>{kg(totalVisible)}</strong>
-            </p>
           )}
 
-          {coopsAffichees.length === 0 && <p>Aucun stock trouvé pour ce filtre.</p>}
+          <div className="filtre">
+            <label htmlFor="filtre-stock-produit" className="filtre-label">Produit</label>
+            <select
+              id="filtre-stock-produit"
+              className="filtre-champ"
+              value={filtreProduit}
+              onChange={(e) => setFiltreProduit(e.target.value)}
+            >
+              <option value="">Tous les produits</option>
+              {produits.map((p) => (
+                <option key={p.idProduit} value={p.idProduit}>
+                  {p.nomProduit}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          {coopsAffichees.length > 0 && (
+          <div className="filtre">
+            <span className="filtre-label filtre-label-vide" aria-hidden="true">Action</span>
+            <button
+              type="button"
+              className="btn-lien filtre-champ filtre-bouton"
+              onClick={reinitialiser}
+              disabled={!filtresActifs}
+            >
+              <RotateCcw size={14} aria-hidden="true" />
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+
+        {chargement && (
+          <div className="dash-chargement" role="status">
+            <span className="dash-spinner" aria-hidden="true" />
+            <span>Chargement du stock…</span>
+          </div>
+        )}
+
+        {!chargement && coopsAffichees.length === 0 && (
+          <div className="dash-vide">
+            <Inbox size={32} aria-hidden="true" />
+            <p>
+              Aucun stock ne correspond à ces critères.
+              {filtresActifs ? ' Essayez de réinitialiser les filtres.' : ''}
+            </p>
+          </div>
+        )}
+
+        {!chargement && coopsAffichees.length > 0 && (
+          <div className="table-wrap">
             <table className="table">
+              <caption className="sr-only">Stock disponible par produit, avec les actions</caption>
               <thead>
                 <tr>
-                  {!estPresident && <th>Coopérative</th>}
-                  <th>Produit</th>
-                  <th>Quantité disponible</th>
-                  <th>Récoltes</th>
-                  {!estPresident && <th>Actions</th>}
+                  {!estPresident && <th scope="col">Coopérative</th>}
+                  <th scope="col">Produit</th>
+                  <th scope="col" className="col-num">Disponible</th>
+                  <th scope="col" className="col-num">Récoltes</th>
+                  <th scope="col" className="stock-table-actions">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {coopsAffichees.map((l) => (
-                  <tr key={`${l.idCoop}-${l.idProduit}`}>
-                    {!estPresident && <td>{l.nomCoop}</td>}
-                    <td>{l.nomProduit}</td>
-                    <td>
-                      {l.quantiteRestante > 0 ? kg(l.quantiteRestante) : <span style={{ color: '#ef4444' }}>Stock épuisé</span>}
-                    </td>
-                    <td>{l.nbRecoltes}</td>
-                    {!estPresident && (
-                      <td>
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          disabled={l.quantiteRestante <= 0}
-                          onClick={() => commander(l)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 10px', fontSize: 13 }}
-                        >
-                          <ShoppingCart size={14} /> Commander
-                        </button>
+                {coopsAffichees.map((l) => {
+                  const epuise = Number(l.quantiteRestante) <= 0;
+                  const detailLibelle = estPresident
+                    ? `Voir le détail du stock de ${l.nomProduit}`
+                    : `Voir le détail du stock de ${l.nomProduit} à ${l.nomCoop}`;
+                  return (
+                    <tr key={`${l.idCoop}-${l.idProduit}`}>
+                      {!estPresident && <td className="col-fort">{l.nomCoop}</td>}
+                      <td>{l.nomProduit}</td>
+                      <td className="col-num">
+                        {epuise ? <span className="stock-epuise">Épuisé</span> : formaterKg(l.quantiteRestante)}
                       </td>
-                    )}
-                  </tr>
-                ))}
+                      <td className="col-num">{l.nbRecoltes}</td>
+                      <td className="stock-table-actions">
+                        <div className="actions-ligne">
+                          <Link
+                            to={`/stock/detail?idCoop=${encodeURIComponent(l.idCoop)}&idProduit=${encodeURIComponent(l.idProduit)}`}
+                            className="action-icone"
+                            aria-label={detailLibelle}
+                            title="Détail"
+                          >
+                            <Eye size={16} aria-hidden="true" />
+                          </Link>
+
+                          {!estPresident && (
+                            <button
+                              type="button"
+                              className="action-icone action-commander-icone"
+                              disabled={epuise}
+                              onClick={() => commander(l)}
+                              aria-label={`Commander ${l.nomProduit} à ${l.nomCoop}`}
+                              title="Commander"
+                            >
+                              <ShoppingCart size={16} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          )}
-        </section>
-      </main>
-    </div>
+          </div>
+        )}
+      </section>
+    </AppLayout>
   );
 }

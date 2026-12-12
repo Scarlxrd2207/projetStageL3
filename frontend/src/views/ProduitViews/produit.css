@@ -1,0 +1,50 @@
+/* =====================================================================
+   produit.css : pages Produits (liste et ajout).
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+.produit-filtres {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 260px));
+  justify-content: start;
+  align-items: end;
+}
+
+.produit-filtres .filtre-bouton {
+  width: auto;
+}
+
+.produit-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.produit-edition {
+  width: 100%;
+  min-width: 180px;
+}
+
+.produit-prix-champ {
+  width: 150px;
+  height: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .produit-filtres {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .produit-prix-champ {
+    width: 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .produit-edition,
+  .produit-prix-champ {
+    transition: none;
+  }
+}

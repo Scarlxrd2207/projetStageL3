@@ -1,11 +1,51 @@
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f4f6f8;
-  color: #1f2937;
+/* =====================================================================
+   index.css : réinitialisation de base.
+   Aucune mise en page ici : elle est dans layout.css et les pages.
+   Couleurs : variables de theme.css.
+   ===================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-h1, h2 {
-  margin: 0 0 12px 0;
-  line-height: 1.2;
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+body {
+  display: block;
+  background: var(--fond);
+  color: var(--texte);
+  font-family: Inter, Arial, sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Le conteneur de l'application prend toute la largeur, sans limite ni centrage */
+#root {
+  width: 100%;
+  min-height: 100vh;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+  display: block;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }

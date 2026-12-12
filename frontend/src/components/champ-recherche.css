@@ -1,0 +1,186 @@
+/* =====================================================================
+   champ-recherche.css : liste déroulante avec recherche (ChampRecherche)
+   Un seul endroit pour tous les styles de ce composant.
+   Couleurs : variables de theme.css uniquement.
+   ===================================================================== */
+
+.champ-recherche {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+/* ----- 1. Champ de saisie ----- */
+
+.champ-recherche-saisie {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.champ-recherche-saisie input {
+  width: 100%;
+  height: 42px;
+  padding: 0 60px 0 14px;
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  background: var(--fond-carte);
+  color: var(--texte);
+  font: inherit;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.champ-recherche-saisie input::placeholder {
+  color: var(--texte-doux);
+  opacity: 0.85;
+}
+
+.champ-recherche-saisie input:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+/* Focus et liste ouverte : même apparence */
+.champ-recherche-saisie input:focus,
+.champ-recherche.ouvert .champ-recherche-saisie input {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--actif);
+}
+
+.champ-recherche-saisie input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ----- 2. Flèche : pivote quand la liste est ouverte ----- */
+
+.champ-recherche-fleche {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  color: var(--texte-doux);
+  pointer-events: none;
+  transition: transform 0.18s ease;
+}
+
+.champ-recherche.ouvert .champ-recherche-fleche {
+  transform: translateY(-50%) rotate(180deg);
+}
+
+/* ----- 3. Bouton d'effacement : petit rond, à gauche de la flèche ----- */
+
+.champ-recherche-effacer {
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.champ-recherche-effacer:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+.champ-recherche-effacer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ----- 4. Liste déroulante ----- */
+
+.champ-recherche-liste {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  max-height: 260px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--fond-carte);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  box-shadow: var(--ombre-survol);
+  scrollbar-width: thin;
+  scrollbar-color: var(--bordure) transparent;
+}
+
+.champ-recherche-option {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--texte);
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.champ-recherche-option:hover,
+.champ-recherche-option.actif {
+  background: var(--survol);
+}
+
+/* Valeur déjà choisie : texte d'accent et gras */
+.champ-recherche-option.choisie {
+  color: var(--accent-texte-lien);
+  font-weight: 700;
+}
+
+/* ----- 5. Messages dans la liste ----- */
+
+.champ-recherche-vide {
+  max-height: none;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--texte-doux);
+  cursor: default;
+}
+
+.champ-recherche-info {
+  margin-top: 6px;
+  padding: 10px 12px 4px;
+  border-top: 1px solid var(--bordure);
+  font-size: 12px;
+  color: var(--texte-doux);
+  cursor: default;
+}
+
+/* ----- 6. État désactivé ----- */
+
+.champ-recherche.desactive .champ-recherche-saisie input {
+  background: var(--fond);
+  color: var(--texte-doux);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.champ-recherche.desactive .champ-recherche-fleche {
+  opacity: 0.4;
+}
+
+/* ----- 7. Préférences d'animation ----- */
+
+@media (prefers-reduced-motion: reduce) {
+  .champ-recherche-saisie input,
+  .champ-recherche-fleche,
+  .champ-recherche-effacer,
+  .champ-recherche-option {
+    transition: none;
+  }
+}

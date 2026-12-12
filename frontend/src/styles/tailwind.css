@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* Couleurs fixes de la charte SOAM, reprises de la capture du tableau de bord de référence */
+@theme inline {
+  --color-soam: #586538; /* vert olive : bloc principal, boutons actifs, barres */
+  --color-miel: #f5c542; /* jaune doré : montant, points, barre de progression */
+
+  /* Couleurs du thème actif (clair, sombre, savane) */
+  --color-fond: var(--fond);
+  --color-fond-carte: var(--fond-carte);
+  --color-fond-side: var(--fond-side);
+  --color-bordure: var(--bordure);
+  --color-texte: var(--texte);
+  --color-texte-doux: var(--texte-doux);
+  --color-accent: var(--accent);
+  --color-accent-texte: var(--accent-texte);
+  --color-accent-lien: var(--accent-texte-lien);
+  --color-survol: var(--survol);
+  --color-actif: var(--actif);
+  --color-erreur: var(--couleur-erreur);
+  --color-or: var(--or);
+  --color-orange: var(--orange);
+  --color-surbrillance: var(--surbrillance);
+  --color-notif: var(--notif-rouge);
+  --color-notif-texte: var(--notif-texte);
+  --color-presence: var(--presence);
+
+  --shadow-carte: var(--ombre-carte);
+  --shadow-survol: var(--ombre-survol);
+  --radius-carte: 16px;
+}

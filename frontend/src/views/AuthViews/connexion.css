@@ -1,0 +1,295 @@
+/* =====================================================================
+   connexion.css : page de connexion.
+   Couleurs : variables de theme-soam.css uniquement.
+   ===================================================================== */
+
+.connexion-fond {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--fond-connexion);
+  color: var(--texte);
+  font-family: Inter, Arial, sans-serif;
+  line-height: 1.45;
+}
+
+.connexion-carte {
+  width: 100%;
+  max-width: 880px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--fond-carte);
+  box-shadow: var(--ombre-survol);
+}
+
+/* ----- Colonne visuelle ----- */
+
+.connexion-visuel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 40px 36px;
+  background: linear-gradient(160deg, var(--accent), var(--accent-texte-lien));
+  color: var(--accent-texte);
+}
+
+.connexion-visuel-haut {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.connexion-visuel-haut > svg {
+  color: var(--accent-texte);
+  opacity: 0.95;
+}
+
+.connexion-marque {
+  margin: 8px 0 0;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--accent-texte);
+}
+
+.connexion-accroche {
+  margin: 0;
+  font-size: 15px;
+  opacity: 0.92;
+}
+
+.connexion-modules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connexion-modules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ----- Colonne formulaire ----- */
+
+.connexion-formulaire {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 36px;
+}
+
+.connexion-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.connexion-logo img {
+  display: block;
+  width: 96px;
+  height: auto;
+  max-height: 96px;
+  max-width: 100%;
+  border-radius: 12px;
+}
+
+.connexion-formulaire h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--accent-texte-lien);
+}
+
+.connexion-sous-titre {
+  margin: 6px 0 24px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--texte-doux);
+}
+
+/* ----- Champs ----- */
+
+.connexion-champ {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.connexion-champ label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+.connexion-saisie {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.connexion-saisie input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 44px 10px 42px;
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
+  background: var(--fond-carte);
+  color: var(--texte);
+  font: inherit;
+  font-size: 15px;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.connexion-saisie input::placeholder {
+  color: var(--texte-doux);
+  opacity: 0.7;
+}
+
+.connexion-saisie input:hover {
+  border-color: var(--accent);
+}
+
+.connexion-saisie input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--actif);
+}
+
+.connexion-saisie input:focus-visible,
+.connexion-bouton:focus-visible,
+.connexion-oeil:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.connexion-icone {
+  position: absolute;
+  left: 14px;
+  color: var(--texte-doux);
+  pointer-events: none;
+}
+
+.connexion-oeil {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--texte-doux);
+  cursor: pointer;
+}
+
+.connexion-oeil:hover {
+  background: var(--survol);
+  color: var(--texte);
+}
+
+/* ----- Bouton principal ----- */
+
+.connexion-bouton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-texte);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+.connexion-bouton:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.connexion-bouton:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.connexion-bouton:disabled {
+  background: var(--bordure);
+  color: var(--texte-doux);
+  cursor: not-allowed;
+}
+
+/* ----- Message d'erreur ----- */
+
+.connexion-erreur {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--couleur-erreur);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--couleur-erreur) 10%, transparent);
+  color: var(--couleur-erreur);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.connexion-erreur svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ----- Mobile ----- */
+
+@media (max-width: 720px) {
+  .connexion-carte {
+    grid-template-columns: 1fr;
+  }
+
+  .connexion-visuel {
+    gap: 20px;
+    padding: 28px 24px;
+  }
+
+  .connexion-formulaire {
+    padding: 28px 24px;
+  }
+}
+
+@media (max-width: 400px) {
+  .connexion-modules {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .connexion-saisie input,
+  .connexion-oeil,
+  .connexion-bouton {
+    transition: none;
+  }
+}
